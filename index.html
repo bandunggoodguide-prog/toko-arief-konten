@@ -164,6 +164,16 @@ button.link{min-height:0;padding:0 4px;border:0;background:none;color:var(--or);
 .sw2 i:first-child{border-radius:999px 0 0 999px}.sw2 i:last-child{border-radius:0 999px 999px 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<meta name="theme-color" content="#6B4226">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Konten Warung">
+<link rel="apple-touch-icon" href="ikon/180.png">
+<link rel="icon" href="ikon/192.png">
+<script>
+/* iPhone menyimpan alamat yang sedang dibuka sebagai ikon, jadi di sana manifest tidak dipakai supaya kodenya ikut */
+window.IPHONE = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (!window.claude && !window.IPHONE) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.append(l); }
+</script>
 </head>
 <body>
 <div id="vHome" class="toko">
@@ -171,6 +181,7 @@ button.link{min-height:0;padding:0 4px;border:0;background:none;color:var(--or);
   <nav class="papan" aria-label="Pilih"><p id="hiName"></p>
     <a href="#konten" class="p1"><b>Bikin konten</b><span>Tulis info singkat, langsung ada scriptnya</span></a>
     <a href="#edit" class="p2"><b>Edit video</b><span>Masukkan suara dan video, tinggal simpan</span></a>
+    <div id="pasang" class="pasang" hidden><button id="btnPasang"><img src="ikon/192.png" alt="" width="44" height="44"><span><b>Pasang di HP</b><small>Besok tinggal klik ikonnya</small></span></button><p id="pasangCara" role="status" hidden></p></div>
   </nav>
   <span id="blogo" hidden></span>
 </div>
@@ -198,8 +209,9 @@ button.link{min-height:0;padding:0 4px;border:0;background:none;color:var(--or);
   <div class="rAtas"><b id="rWaktu">0:00</b><span id="rPesan"></span><button id="rTutup">Tutup</button></div>
   <div class="rTeks" id="rTeks"></div>
   <div class="rBawah"><audio id="rDengar" controls hidden></audio><div class="row"><button id="rMulai" class="rek">Mulai rekam</button><button id="rPakai" class="primary" hidden>Pakai rekaman ini</button></div>
-  <label class="link">Pakai perekam suara HP atau file<input type="file" id="rFile" accept="audio/*" capture></label></div>
+  <div class="row"><label class="btn hpsaja">Perekam HP<input type="file" id="rHp" accept="audio/*" capture></label><label class="btn">Pilih file<input type="file" id="rFile" accept="audio/*,video/*"></label></div></div>
 </div>
+<dialog id="dlgScript" aria-labelledby="dlgJudul"><h2 id="dlgJudul"></h2><div id="dlgIsi"></div></dialog>
 
 
 <main class="wrap grid" id="vEdit" hidden>
@@ -209,6 +221,9 @@ button.link{min-height:0;padding:0 4px;border:0;background:none;color:var(--or);
       <h2><b>1</b> Pilih script dan suaranya</h2>
       <select id="pickScript" aria-label="Pilih script"><option value="">Tanpa script</option></select>
       <label class="drop" id="dVo"><span class="ic">♪</span><span>Rekaman suara<span class="muted" id="voInfo"></span></span><input type="file" id="fVo" accept="audio/*,video/*"></label>
+      <div class="row dua"><button type="button" id="btnRekamSini">● Rekam di sini</button><label class="btn hpsaja">Perekam HP<input type="file" id="fVoHp" accept="audio/*" capture></label></div>
+      <p class="tip pot" id="potInfo" role="status" hidden></p>
+      <details class="typo" id="potBox" hidden><summary>Edit rekaman suara</summary><p class="muted">Ketuk teksnya untuk mendengar. Yang dicoret tidak masuk video.</p><div id="potList"></div></details>
 
       <label for="title">Judul videonya</label>
       <input type="text" id="title" placeholder="">
@@ -287,7 +302,9 @@ button.link{min-height:0;padding:0 4px;border:0;background:none;color:var(--or);
     </div>
   </aside>
 </main>
+<script src="potong.js"></script>
 <script src="konten.js" defer></script>
+<script src="aplikasi.js" defer></script>
 
 <script>
 {
@@ -302,7 +319,7 @@ const ON = lum(OR) > .36 ? INK : '#FFFFFF';
 (() => {
   const st = document.documentElement.style; st.setProperty('--or', OR); st.setProperty('--burnt', BURNT); st.setProperty('--on', ON); if (B.font) st.setProperty('--bf', `"${B.font}"`);
   if (B.font) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(B.font)}:wght@700;900&display=swap`; l.onerror = () => {}; document.head.append(l); }
-  document.title = `${B.nama} Video Maker`;
+  document.title = 'Bikin Konten Warung';
   if (B.logo) { const i = new Image(); i.src = B.logo; i.alt = B.nama; $('blogo').append(i); } else $('blogo').textContent = B.nama;
   $('bPpl').textContent = B.fotoOrang; $('title').placeholder = 'Misal: ' + B.contohJudul; $('doneSub').textContent = B.terimaKasih; 
 })();
@@ -319,7 +336,7 @@ const who = { name: '', sapa: 'Kang' };
 const callName = () => who.name ? (who.sapa ? who.sapa + ' ' : '') + who.name : '';
 const panggil = () => callName() || 'kamu';
 
-const S = { music: { mode: 'none', seed: 1, off: 0, vol: 1 }, keyEdit: false, vo: null, voBuf: null, an: null, clips: [], photos: [], people: [], bgmBuf: null, timed: null, style: 'simpel', plat: 'semua', naskah: null, plan: null, mix: null, seed: 1, busy: false, blob: null };
+const S = { music: { mode: 'none', seed: 1, off: 0, vol: 1 }, keyEdit: false, vo: null, voBuf: null, an: null, asli: null, pot: null, clips: [], photos: [], people: [], bgmBuf: null, timed: null, style: 'simpel', plat: 'semua', naskah: null, plan: null, mix: null, seed: 1, busy: false, blob: null };
 let uid = 1;
 
 /* ---------- small utils ---------- */
@@ -444,14 +461,16 @@ async function decode(file) { return await AC().decodeAudioData(await file.array
 const bisaGemini = () => !window.claude; /* halaman di Claude tidak bisa menghubungi Gemini */
 function teksVo() {
   S.timed = null; const L = S.naskah && S.naskah.baris; $('script').value = L ? L.map(x => x.teks).join('\n') : '';
-  keyUI(); if (!S.vo) return; if (bisaGemini() && (gKey() || !L)) { S.trP = transcribe(); return; }
+  keyUI(); if (!S.vo) return; if (S.pot) { rakit(); return; } if (bisaGemini() && (gKey() || !L)) { S.trP = transcribe(); return; }
   $('trInfo').textContent = L ? 'Teks video diambil dari script. Kalau ada yang beda waktu direkam, betulkan di "Ada typo di teks?".' : 'Pilih script dulu supaya teksnya muncul di video.';
+  potInfo(bisaGemini() ? 'Tempel kode Gemini di halaman Bikin konten, biar ucapan yang diulang dibuang otomatis.' : 'Di halaman ini ucapan yang diulang belum bisa dibuang otomatis. Pakai aplikasinya, ya.', true);
 }
 function pakaiNaskah(v) { S.naskah = v || null; $('title').value = v ? v.hookLayar : ''; S.clips.forEach(c => { c.slot = null; }); S.photos = S.photos.filter(p => p.slot == null); gambarFoto(); teksVo(); footTip(); if (S.plan) replan(); }
 async function tambahKlip(files, slot) { let bad = 0; for (const f of files) { const c = await loadVideo(f); if (c) { c.slot = slot ?? null; S.clips.push(c); } else bad++; } thumbs($('tClip'), S.clips, changed); status(bad ? `${bad} video belum bisa dibuka di browser ini.` : `${S.clips.length} video sudah masuk.`, bad > 0); changed(); return bad; }
-async function loadVo(files) {
+let voKe = 0; /* rekaman ke berapa, supaya jawaban untuk rekaman lama tidak dipakai */
+async function loadVo(files, pot) {
   const f = files[0]; status('Sebentar, rekaman suaramu lagi kami dengarkan...');
-  try { S.voBuf = await decode(f); S.vo = f; S.an = analyze(S.voBuf); S.timed = null; $('voInfo').textContent = `${f.name} · ${fmt(S.voBuf.duration)}`; $('btnPlan').disabled = false; $('planInfo').textContent = ''; $('trInfo').textContent = ''; footTip(); status(`Suaranya sudah masuk, ${panggil()}. Makasih!`); S.timed = null; $('script').value = ''; teksVo(); if (S.plan) replan(); }
+  try { const buf = await decode(f); voKe++; S.vo = f; S.asli = { buf, an: analyze(buf) }; S.pot = pot && pot.length ? pot.map(x => ({ ...x })) : null; S.voBuf = buf; S.an = S.asli.an; S.timed = null; gambarPot(); $('voInfo').textContent = `${f.name} · ${fmt(S.voBuf.duration)}`; $('btnPlan').disabled = false; $('planInfo').textContent = ''; $('trInfo').textContent = ''; footTip(); status(`Suaranya sudah masuk, ${panggil()}. Makasih!`); S.timed = null; $('script').value = ''; teksVo(); if (S.plan) replan(); }
   catch (e) { status('Rekaman suaranya belum bisa dibuka. Coba kirim file rekaman yang lain, ya.', true); }
 }
 function loadVideo(file) {
@@ -508,7 +527,7 @@ function analyze(buf) {
   runs(false, 5, true); runs(true, 3, false);
   let a = v.indexOf(true), b = v.lastIndexOf(true); if (a < 0) { a = 0; b = F - 1; }
   const pauses = []; let i = a; while (i < b) { if (!v[i]) { let j = i; while (j < b && !v[j]) j++; if (j - i >= 8) pauses.push({ s: i / fps, e: j / fps }); i = j; } else i++; }
-  return { fps, v, F, pauses, s0: a / fps, s1: (b + 1) / fps, dur: buf.duration, peak: peak || 1 };
+  return { fps, v, F, db, pauses, s0: a / fps, s1: (b + 1) / fps, dur: buf.duration, peak: peak || 1 };
 }
 function chunkScript(txt) {
   const out = [];
@@ -1123,9 +1142,9 @@ $('btnDl').onclick = async () => {
 function applyName() { const n = callName(); $('hiName').textContent = n ? `Halo, ${n}!` : B.sapaan; if (!S.plan) idle(); }
 (() => {
   let n = '', sp = null; try { const q = new URLSearchParams(location.search); n = (q.get('nama') || '').trim(); if (q.has('sapa')) sp = q.get('sapa'); } catch (e) {}
-  if (!n && /^#[A-Za-z]/.test(location.hash)) n = decodeURIComponent(location.hash.slice(1)).replace(/[-_]+/g, ' ').trim();
+  if (/^(edit|konten)$/i.test(store.get(KEY.n) || '')) store.set(KEY.n, ''); /* dulu nama halaman ikut terbaca sebagai nama orang */
   const m = n.match(/^(kang|teh|aa|a|mas|mbak)\s+(.+)$/i); if (m) { sp = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(); n = m[2]; }
-  try { const q = new URLSearchParams(location.search); const k = (q.get('k') || '').trim(); if (k) { store.set(KEY.g, k); q.delete('k'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } } catch (e) {}
+  try { const q = new URLSearchParams(location.search); const k = (q.get('k') || '').trim(); if (k) store.set(KEY.g, k); if (k && !window.IPHONE) { q.delete('k'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } } catch (e) {}
   if (n) { who.name = n.replace(/(^|\s)\p{Ll}/gu, c => c.toUpperCase()).slice(0, 30); who.sapa = sp ?? 'Kang'; store.set(KEY.n, who.name); store.set(KEY.s, who.sapa || '-'); }
   else { who.name = store.get(KEY.n); const s0 = store.get(KEY.s); who.sapa = s0 === '-' ? '' : (s0 || 'Kang'); }
   applyName();
@@ -1372,37 +1391,100 @@ setupDrop('dBgm', 'fBgm', async files => {
 const gKey = () => ($('gkey').value.trim() || store.get(KEY.g));
 function keyUI() { const k = store.get(KEY.g); $('keyRow').hidden = !!window.claude || !!S.naskah || (!!k && !S.keyEdit); }
 $('gkey').addEventListener('change', () => { const v = $('gkey').value.trim(); if (v) { store.set(KEY.g, v); S.keyEdit = false; keyUI(); document.dispatchEvent(new Event('kunci')); if (S.vo && !S.timed) S.trP = transcribe(); } });
-async function transcribe() {
-  if (!S.vo || !S.an) return status('Masukkan rekaman suaramu dulu, ya.', true);
-  const key = gKey(); if (!key) { $('keyRow').hidden = false; $('trInfo').textContent = 'Biar teksnya muncul otomatis, tempel kode Gemini dari admin.'; return; }
-  store.set(KEY.g, key); keyUI();
-  if (S.vo.size > 18e6) return status('Rekamannya kebesaran untuk ditulis otomatis. Ketik manual dulu, ya.', true);
-  $('btnTr').hidden = true; $('trInfo').textContent = 'Gemini lagi menulis teks dari rekamanmu...';
-  try {
-    const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(S.vo); });
-    const prompt = `Ini rekaman voice over berbahasa Indonesia (boleh campur Sunda/Inggris), panjangnya ${S.voBuf.duration.toFixed(1)} detik. Tulis transkrip PERSIS kata per kata seperti diucapkan, ejaan baku untuk nama tempat${B.contohEjaan ? ` dan istilah khusus (contoh: ${B.contohEjaan})` : ''}. Pecah menjadi frasa pendek 2-7 kata yang mengikuti jeda napas pembicara. Untuk setiap frasa beri waktu mulai dan selesai dalam detik (dua angka desimal) tepat saat kata pertama mulai diucapkan dan kata terakhir selesai. Balas HANYA JSON array: [{"start":0.00,"end":0.00,"text":"..."}].`;
-    const body = JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: S.vo.type || 'audio/mpeg', data: b64 } }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } });
-    let data = null, lastErr = '';
-    for (const m of ['gemini-3.5-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']) {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
-      if (r.ok) { data = await r.json(); break; } lastErr = r.status; if (r.status === 400 || r.status === 403) break;
-    }
-    if (!data) throw new Error(String(lastErr));
-    let txt = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '[]'; txt = txt.replace(/^```(json)?|```$/g, '').trim();
-    const segs = JSON.parse(txt).map(x => ({ s: +x.start, e: +x.end, text: String(x.text || '').trim() })).filter(x => x.text && isFinite(x.s) && isFinite(x.e)).sort((a, b) => a.s - b.s);
-    if (!segs.length) throw new Error('kosong');
-    S.timed = snapSegs(segs, S.an); $('script').value = S.timed.map(x => x.text).join('\n');
-    $('trInfo').textContent = `✓ Teksnya sudah ditulis Gemini (${S.timed.length} baris). Typo bisa diperbaiki setelah videonya tersusun.`; status('Teksnya sudah ditulis Gemini.'); S.trP = null; changed();
-  } catch (e) {
-    const bad = /^(400|403)$/.test(e.message); $('trInfo').textContent = bad ? 'Kode Gemini-nya belum cocok.' : '';
-    if (bad) { S.keyEdit = true; keyUI(); }
-    $('btnTr').hidden = bad; status(bad ? 'Kode Gemini-nya belum bisa dipakai. Cek lagi kodenya, ya.' : 'Teksnya belum berhasil ditulis otomatis. Klik "Coba lagi", ya.', true);
-  }
-  S.trP = null;
+/* rekaman -> potongan per jeda -> teks -> buang yang diulang */
+function wav64(buf, s, e) {
+  const sr = 16000, k = buf.sampleRate / sr, n = Math.floor((e - s) * sr), d0 = buf.getChannelData(0), d1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : null, o = new DataView(new ArrayBuffer(44 + n * 2)), g = Math.min(8, .9 / S.asli.an.peak);
+  const T = (p, t) => [...t].forEach((c, i) => o.setUint8(p + i, c.charCodeAt(0))); T(0, 'RIFF'); o.setUint32(4, 36 + n * 2, true); T(8, 'WAVEfmt '); o.setUint32(16, 16, true); o.setUint16(20, 1, true); o.setUint16(22, 1, true); o.setUint32(24, sr, true); o.setUint32(28, sr * 2, true); o.setUint16(32, 2, true); o.setUint16(34, 16, true); T(36, 'data'); o.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const a = Math.floor((s * sr + i) * k), z = Math.min(buf.length, Math.max(a + 1, Math.floor((s * sr + i + 1) * k))); let v = 0; for (let x = a; x < z; x++) v += d1 ? (d0[x] + d1[x]) / 2 : d0[x]; o.setInt16(44 + i * 2, clamp(v / Math.max(1, z - a) * g, -1, 1) * 32767, true); }
+  const u = new Uint8Array(o.buffer); let t = ''; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(t);
 }
+const potInfo = (t, err) => { $('potInfo').hidden = !t; $('potInfo').textContent = t || ''; $('potInfo').classList.toggle('awas', !!err); };
+/* Gemini menulis semua yang diucapkan, termasuk yang salah dan diulang */
+async function dengar(data, key, teliti) {
+  const teks = `Ini rekaman orang membaca script berbahasa Indonesia santai. Dia kadang salah, berhenti di tengah kata, lalu mengulang.\nTulis SEMUA ucapan PERSIS seperti terdengar, dari awal sampai akhir. Yang salah, terpotong, atau diulang tetap ditulis sebanyak diucapkan. Jangan merapikan dan jangan melengkapi: kata yang terpotong ditulis sampai bunyi terakhirnya lalu "...". Angka ditulis dengan huruf (dua puluh ribu).\nSatu objek untuk tiap kata, dengan tanda bacanya. "mulai" = detik saat kata itu mulai diucapkan.\nBalas HANYA JSON array: [{"mulai":0.0,"teks":"kata"}]`;
+  const body = JSON.stringify({ contents: [{ parts: [{ inlineData: { mimeType: 'audio/wav', data } }, { text: teks }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } }); let akhir = 0;
+  const ringan = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest'], kuat = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-flash-latest'];
+  /* kalau satu model gagal atau lebih dari 15 detik, model berikutnya ikut dicoba; jawaban pertama yang dipakai */
+  const model = teliti ? [...kuat, ...ringan] : [...ringan, ...kuat], semua = new AbortController();
+  const satu = async m => {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', signal: semua.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body }); if (!r.ok) throw r.status;
+    const x = JSON.parse((await r.json()).candidates[0].content.parts.filter(p => !p.thought).map(p => p.text || '').join('').replace(/^\s*```(json)?|```\s*$/g, ''));
+    const L = (Array.isArray(x) ? x : []).map(f => ({ mulai: parseFloat(f.mulai), teks: String(f.teks || '').replace(/\s+/g, ' ').trim() })).filter(f => f.teks); if (!L.length) throw 'kosong'; return L;
+  };
+  return new Promise((ok, gagal) => {
+    let i = 0, aktif = 0, jam = 0, beres = false; const selesai = (f, x) => { if (beres) return; beres = true; clearTimeout(jam); clearTimeout(batas); f(x); semua.abort(); }, batas = setTimeout(() => selesai(gagal, new Error('lama')), 70000);
+    const lanjut = () => { clearTimeout(jam); if (beres) return; if (i >= model.length) { if (!aktif) selesai(gagal, new Error(String(akhir))); return; } aktif++; jam = setTimeout(lanjut, 15000); satu(model[i++]).then(L => selesai(ok, L), e => { aktif--; akhir = typeof e === 'number' ? e : 'jaringan'; if ([400, 401, 403].includes(akhir)) selesai(gagal, new Error(String(akhir))); else lanjut(); }); };
+    lanjut();
+  });
+}
+/* hasil potongan didengarkan sekali lagi, supaya yang masih berulang tidak lolos diam-diam */
+async function periksaLagi(key, ke, naskah, terakhir) {
+  try {
+    const buf = S.voBuf, teks = S.pot.filter(p => !p.buang).map(p => p.teks).join(' '), info = $('potInfo').textContent; potInfo('Sebentar, hasilnya didengarkan sekali lagi...');
+    const L = await dengar(wav64(buf, 0, buf.duration), key), seg = POTONG.bagi(S.an, S.an.db); if (ke !== voKe || buf !== S.voBuf) return;
+    const c = POTONG.ratakan(L, seg), masih = c && POTONG.cariUlangan(c.seg, naskah ? naskah.baris.map(b => b.teks).join(' ') : '').some(x => x.filter(Boolean).length > 1);
+    if (masih || POTONG.mirip(teks, L.map(x => x.teks).join(' ')) < .7) { if (terakhir) potInfo('Ucapan yang diulang sudah dibuang, tapi ada bagian yang kurang yakin. Buka "Edit rekaman suara" dan dengarkan dulu, ya.', true); return false; }
+    potInfo(info); return true;
+  } catch (e) { if (ke === voKe) rakit(); }
+}
+async function transcribe(teliti) {
+  teliti = teliti === true;
+  if (!S.vo || !S.asli) return status('Masukkan rekaman suaramu dulu, ya.', true);
+  const key = gKey(); if (!key) { $('keyRow').hidden = false; $('trInfo').textContent = 'Biar teksnya muncul otomatis, tempel kode Gemini.'; return; }
+  store.set(KEY.g, key); keyUI(); const ke = voKe, { buf, an } = S.asli, naskah = S.naskah, seg = POTONG.bagi(an, an.db);
+  if (an.s1 - an.s0 > 240) { S.trP = null; return potInfo('Rekamannya lebih dari 4 menit. Potong dulu, ya.', true); }
+  $('btnTr').hidden = true; $('trInfo').textContent = ''; potInfo('Lagi mendengarkan rekamanmu dan mencari yang diulang...');
+  try {
+    const L = await dengar(wav64(buf, 0, an.dur), key, teliti); if (ke !== voKe || naskah !== S.naskah) return;
+    const cocok = POTONG.ratakan(L, seg); if (!cocok) throw new Error('kosong'); seg.forEach((g, i) => Object.assign(g, cocok.seg[i], naskah ? { teks: POTONG.ejaan(cocok.seg[i].teks, naskah.baris.map(b => b.teks).join(' ')) } : {}));
+    if (!seg.some(g => g.teks)) throw new Error('kosong');
+    const H = POTONG.cariUlangan(seg, naskah ? naskah.baris.map(b => b.teks).join(' ') : ''); S.pot = [];
+    seg.forEach((g, k) => { /* satu potongan bisa sebagian dibuang, dipotong di titik paling pelan di antara dua kata */
+      const w = g.teks.split(' ').filter(Boolean); if (!w.length) return S.pot.push({ s: g.s, e: g.e, teks: '', buang: false });
+      const t = wordTimes({ s: g.s, e: g.e, text: g.teks }, an); let a = 0, s = g.s;
+      for (let i = 1; i <= w.length; i++) if (i === w.length || H[k][i] !== H[k][a]) { let e = g.e; if (i < w.length) { let m = Infinity; for (let f = Math.round((t[i] - .12) * an.fps); f <= (t[i] + .14) * an.fps; f++) if (an.db[f] < m) { m = an.db[f]; e = f / an.fps; } } S.pot.push({ s, e, teks: w.slice(a, i).join(' '), buang: H[k][a] }); a = i; s = e; }
+    });
+    /* bunyi tanpa teks (napas, atau kata yang tidak tertangkap) hanya dibuang kalau menempel pada bagian yang dibuang */
+    S.pot.forEach((p, i) => { if (!p.teks) { const a = S.pot.slice(0, i).reverse().find(x => x.teks), b = S.pot.slice(i + 1).find(x => x.teks); p.buang = !!((a && a.buang) || (b && b.buang)); } });
+    rakit(); document.dispatchEvent(new CustomEvent('potongan')); status('');
+    if (S.pot.some(p => p.buang && p.teks)) { const beres = await periksaLagi(key, ke, naskah, teliti); if (beres === false && !teliti && ke === voKe) return await transcribe(true); } if (ke === voKe) changed();
+  } catch (e) {
+    if (ke !== voKe) return; if (teliti && S.pot) { potInfo('Ucapan yang diulang sudah dibuang, tapi ada bagian yang kurang yakin. Buka "Edit rekaman suara" dan dengarkan dulu, ya.', true); return changed(); } const bad = /^(400|401|403)$/.test(e.message); if (bad) { S.keyEdit = true; keyUI(); $('keyRow').hidden = false; }
+    potInfo(bad ? 'Kode Gemini-nya belum bisa dipakai, jadi rekaman ini belum dicek ulangannya.' : 'Rekaman ini belum dicek ulangannya, server Gemini lagi penuh. Tunggu sebentar, lalu klik "Coba lagi".', true); $('btnTr').hidden = bad;
+  } finally { if (ke === voKe) S.trP = null; }
+}
+/* susun suara baru dari potongan yang dipakai, lalu cocokkan waktunya dengan teks */
+function rakit() {
+  const { buf, an } = S.asli, P = S.pot, sr = buf.sampleRate, ubah = new Map((S.timed || []).filter(x => x.text !== x.awal).map(x => [x.r, x.text]));
+  const pakai = P.filter(p => !p.buang), ada = P.some(p => p.buang && p.teks); let runs = [];
+  if (!pakai.length) { P.forEach(p => { p.buang = !p.teks; }); return rakit(); }
+  if (!ada) runs = [{ a: 0, b: an.dur }];
+  else P.forEach((p, i) => { if (p.buang) return; const pr = P[i - 1], nx = P[i + 1]; if (pr && !pr.buang) { runs[runs.length - 1].b = nx ? Math.min(p.e + .16, (p.e + nx.s) / 2) : Math.min(an.dur, p.e + .4); return; } runs.push({ a: pr ? Math.max(p.s - .08, (pr.e + p.s) / 2) : Math.max(0, p.s - .2), b: nx ? Math.min(p.e + .16, (p.e + nx.s) / 2) : Math.min(an.dur, p.e + .4) }); });
+  let n = 0; runs.forEach(r => { r.i = Math.round(r.a * sr); r.j = Math.min(buf.length, Math.round(r.b * sr)); r.o = n; n += r.j - r.i; });
+  const out = !ada ? buf : AC().createBuffer(buf.numberOfChannels, n, sr), F = Math.round(.012 * sr);
+  if (ada) for (let c = 0; c < buf.numberOfChannels; c++) { const d = out.getChannelData(c), s = buf.getChannelData(c); for (const r of runs) { const L = r.j - r.i; d.set(s.subarray(r.i, r.j), r.o); for (let k = 0; k < F && k < L; k++) { d[r.o + k] *= k / F; d[r.o + L - 1 - k] *= k / F; } } }
+  S.voBuf = out; S.an = ada ? analyze(out) : an; const peta = t => { const r = runs.find(r => t <= r.b + .001) || runs[runs.length - 1]; return r.o / sr + clamp(t, r.a, r.b) - r.a; };
+  S.timed = []; for (const p of pakai) { if (!p.teks) continue; const w = p.teks.split(' '), t = wordTimes({ s: p.s, e: p.e, text: p.teks }, an); let a = 0; for (let i = 1; i <= w.length; i++) { const sisa = w.length - i; if (i === w.length || (i - a >= 6 && sisa >= 2) || (i - a >= 3 && sisa >= 2 && /[,.?!;:]["”']?$/.test(w[i - 1]))) { const teks = w.slice(a, i).join(' '), r = a ? t[a] : p.s; S.timed.push({ s: peta(r), e: peta(i < w.length ? t[i] - .02 : p.e + .1), text: ubah.get(r) ?? teks, awal: teks, r }); a = i; } } }
+  S.timed.forEach((x, i) => { x.e = Math.max(x.e, x.s + .3); const nx = S.timed[i + 1]; if (nx && x.e > nx.s) x.e = Math.max(x.s + .2, nx.s); });
+  $('script').value = S.timed.map(x => x.text).join('\n'); S.mix = null; mixFor = ''; const dibuang = P.filter(p => p.buang && p.teks);
+  $('voInfo').textContent = `${S.vo.name} · ${fmt(out.duration)}`; $('trInfo').textContent = '';
+  potInfo(dibuang.length ? `✓ Ucapan yang salah dan diulang sudah dibuang, ${Math.round(buf.duration - out.duration)} detik. Yang dipakai versi terakhir.` : '✓ Rekaman sudah dicek, tidak ada ucapan yang diulang.'); $('btnTr').hidden = true; gambarPot(); footTip();
+}
+function gambarPot() {
+  const P = S.pot || []; $('potBox').hidden = !P.length; if (!P.length) { $('potList').innerHTML = ''; potInfo(''); return; }
+  $('potList').innerHTML = P.map((p, i) => p.teks ? `<div class="pt ${p.buang ? 'x' : ''}"><button data-d="${i}" aria-label="Dengar: ${esc(p.teks)}">▶ <span>${esc(p.teks)}</span></button><button data-b="${i}">${p.buang ? 'Pakai' : 'Buang'}</button></div>` : '').join('');
+}
+let denganPot = null;
+const diamPot = () => { if (denganPot) { try { denganPot.stop(); } catch (e) {} denganPot = null; } };
+$('potList').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || !S.pot) return;
+  if (b.dataset.d) { const p = S.pot[+b.dataset.d]; stop(); stopHear(); diamPot(); await AC().resume(); const n = AC().createBufferSource(); n.buffer = S.asli.buf; n.connect(AC().destination); n.start(0, Math.max(0, p.s - .08), p.e - p.s + .25); denganPot = n; return; }
+  const p = S.pot[+b.dataset.b]; if (!p.buang && S.pot.filter(x => !x.buang && x.teks).length < 2) return status('Sisakan satu ucapan, ya.', true);
+  if (S.busy) return status('Tunggu videonya selesai dibuat dulu, ya.', true); p.buang = !p.buang; rakit(); document.dispatchEvent(new CustomEvent('potongan')); if (S.plan) await replan();
+});
 $('btnTr').onclick = () => { S.trP = transcribe(); };
 
-window.__vm = { store, KEY, gKey, loadVo, pakaiNaskah, tambahKlip, tambahFoto, hapusVo() { S.vo = S.voBuf = S.an = S.timed = null; $('voInfo').textContent = ''; $('btnPlan').disabled = true; footTip(); }, stopSemua() { stop(); stopHear(); }, S, replan, drawFrame, makePlan, pool, still, SFX, TRN, DECO, buildMix, transcribe, snapSegs };
+window.__vm = { store, KEY, gKey, loadVo, pakaiNaskah, tambahKlip, tambahFoto, async tambahFotoProduk(L) { for (const f of L) { const p = await loadImage(f); if (p) S.photos.push(p); } gambarFoto(); changed(); }, hapusVo() { voKe++; S.trP = null; S.vo = S.voBuf = S.an = S.timed = S.asli = S.pot = null; gambarPot(); potInfo(''); $('voInfo').textContent = ''; $('btnPlan').disabled = true; footTip(); }, stopSemua() { stop(); stopHear(); diamPot(); }, S, replan, drawFrame, makePlan, pool, still, SFX, TRN, DECO, buildMix, transcribe, snapSegs };
 keyUI(); musicUI();
 setCanvas(); fontsReady().then(idle);
 }

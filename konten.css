@@ -46,3 +46,13 @@ label.big{font-size:20px;font-weight:900;margin-top:0;width:auto;min-height:0}
 .slot input{position:absolute;width:1px;height:1px;opacity:0}.slot img,.slot i{width:52px;height:52px;border-radius:8px;object-fit:cover;display:grid;place-items:center;background:var(--tint);font:900 26px/1 sans-serif;color:light-dark(var(--or),#E5BE8A)}.slot b,.slot small{display:block}.slot small{color:var(--mut);font-weight:500}
 .sf{cursor:default}.sa{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center}.sa button{min-height:44px;padding:6px 14px;font-size:14px}.sa a,.sa label{margin:0;padding:10px 0;font-size:14px;font-weight:700;text-decoration:underline;cursor:pointer;color:light-dark(var(--or),#E5BE8A)}.sa label:focus-within{outline:3px solid var(--or)}
 .gl{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.gl button{padding:0;min-height:0;overflow:hidden;border-radius:8px}.gl img{width:100%;height:auto;aspect-ratio:1;display:block;border-radius:0}
+
+/* pasang sebagai aplikasi */
+.pasang{grid-column:1/-1;justify-self:center;text-align:center;color:#E9D3AE}.pasang button{display:inline-flex;align-items:center;gap:12px;text-align:left;background:transparent;border:1.5px solid #8A6442;color:#FBE9C6;border-radius:12px;padding:8px 18px 8px 8px}.pasang img{border-radius:10px;display:block}.pasang b{font:700 17px/1.2 inherit}.pasang small{display:block;font-weight:400;font-size:14px;color:#E9D3AE}.pasang p{max-width:380px;margin:10px auto 0;font-weight:400}
+.btn{display:inline-flex;align-items:center;cursor:pointer;border:1.5px solid var(--line);border-radius:12px;padding:10px 16px;font-weight:700;background:var(--card);color:inherit;min-height:44px;box-sizing:border-box;position:relative;margin:0}.btn input{position:absolute;opacity:0;width:1px;height:1px}.btn:focus-within{outline:3px solid var(--or);outline-offset:2px}
+.rBawah .btn{background:transparent;color:#FBE9C6;border-color:#8A6442}
+@media(pointer:fine){.hpsaja{display:none}}
+/* potongan suara */
+.tip.awas{border-left-color:#B3261E}
+#potBox{margin:10px 0 0}#potList{display:grid;gap:6px;margin-top:8px}.pt{display:grid;grid-template-columns:1fr auto;gap:6px}.pt button{text-align:left;font-weight:600;min-height:44px}.pt button[data-b]{min-width:74px;text-align:center}.pt.x span{text-decoration:line-through;opacity:.6}
+dialog{border:0;border-radius:16px;padding:18px;width:min(420px,calc(100vw - 32px));background:var(--card);color:inherit}dialog::backdrop{background:rgba(30,16,6,.6)}dialog h2{margin:0 0 12px}#dlgIsi{display:grid;gap:8px}#dlgIsi button{text-align:left;min-height:48px}

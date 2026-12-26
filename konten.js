@@ -206,7 +206,7 @@ async function buat(mode, ubah) {
   const teks = () => kStatus(`Lagi cari berita terbaru dan nulis scriptnya... ${Math.round((Date.now() - t0) / 1000)} detik`); teks(); const iv = setInterval(teks, 1000); sibuk(true);
   try {
     const v = await tulis(perintah(info, sd, target ? target.versi : [], ubah), ctl.signal, info);
-    if (target) { target.versi.push(v); target.cur = target.versi.length - 1; target.at = Date.now(); target.audio = null; await simpan(target); if (N === target) tampil(target); }
+    if (target) { target.versi.push(v); target.cur = target.versi.length - 1; target.at = Date.now(); target.audio = target.pot = null; await simpan(target); if (N === target) tampil(target); }
     else { const n = { id: 'n' + Date.now(), at: Date.now(), info, sudut: sd, cur: 0, audio: null, versi: [v] }; await simpan(n); tampil(n); }
     kStatus(simpanGagal ? 'Script jadi, tapi browser ini tidak mengizinkan penyimpanan. Salin dulu sebelum ditutup.' : 'Script jadi dan sudah tersimpan.'); $('hasil').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
@@ -258,7 +258,7 @@ $('hasil').addEventListener('input', e => {
 async function salin(teks, b) { const a = b.textContent; try { await navigator.clipboard.writeText(teks); b.textContent = 'Tersalin'; } catch (e) { b.textContent = 'Belum bisa disalin'; } setTimeout(() => { b.textContent = a; }, 1600); }
 $('hasil').addEventListener('click', e => {
   const b = e.target.closest('button[data-a]'); if (!b) return; const a = b.dataset.a, v = V();
-  if (a === 'mundur' || a === 'maju') { N.cur += a === 'maju' ? 1 : -1; N.audio = null; simpan(N); tampil(N); }
+  if (a === 'mundur' || a === 'maju') { N.cur += a === 'maju' ? 1 : -1; N.audio = N.pot = null; simpan(N); tampil(N); }
   else if (a === 'rekam') bukaRekam(); else if (a === 'edit') { simpan(N).then(() => { dipilih = ''; location.hash = 'edit'; pilih(N.id); }); }
   else if (a === 'salin') salin(v.baris.map(x => x.teks).join('\n\n'), b); else if (a === 'salincap') salin($('cap').value, b);
   else if (a === 'versi') buat('versi', $('ubah').value.trim());
@@ -276,8 +276,10 @@ $('simpanList').onclick = async e => {
 
 /* ---------- rekam suara ---------- */
 let rec = null, strm = null, hasilRek = null, tick = 0, urlRek = '';
-function bukaRekam() {
-  $('rekam').hidden = false; document.body.style.overflow = 'hidden'; $('rTeks').innerHTML = V().baris.map(b => `<p>${esc(b.teks)}</p>`).join(''); $('rTeks').scrollTop = 0; hasilRek = null; rekUI(); $('rPesan').textContent = 'Baca santai, kayak ngobrol sama pelanggan.'; $('rWaktu').textContent = '0:00'; $('rMulai').focus();
+let rekUntuk = null; /* script yang sedang dibacakan; null = tanpa script */
+function bukaRekam(n = N) {
+  rekUntuk = n; const v = n && n.versi[n.cur];
+  $('rekam').hidden = false; document.body.style.overflow = 'hidden'; $('rTeks').innerHTML = v ? v.baris.map(b => `<p>${esc(b.teks)}</p>`).join('') : '<p>Ngomong bebas aja, gak pakai script.</p>'; $('rTeks').scrollTop = 0; hasilRek = null; rekUI(); $('rPesan').textContent = 'Salah ngomong? Diam sebentar, ulangi kalimatnya, lanjut. Yang salah dibuang otomatis.'; $('rWaktu').textContent = '0:00'; $('rMulai').focus();
 }
 function rekUI() { const on = !!rec; $('rMulai').textContent = on ? 'Selesai' : hasilRek ? 'Ulangi' : 'Mulai rekam'; $('rekam').classList.toggle('on', on); $('rPakai').hidden = on || !hasilRek; $('rDengar').hidden = on || !hasilRek; }
 function matikan() { clearInterval(tick); if (strm) strm.getTracks().forEach(t => t.stop()); strm = null; }
@@ -290,23 +292,42 @@ $('rMulai').onclick = async () => {
     const mt = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)); const r = rec = new MediaRecorder(strm, { ...(mt ? { mimeType: mt } : {}), audioBitsPerSecond: 128000 }); const ch = []; const t0 = Date.now();
     r.ondataavailable = e => { if (e.data.size) ch.push(e.data); };
     r.onstop = () => { matikan(); rec = null; if (r.batal) return; $('rPesan').textContent = 'Dengar dulu. Kalau sudah pas, pakai.'; terima(new Blob(ch, { type: r.mimeType })); };
-    r.start(500); $('rPesan').textContent = 'Lagi merekam'; $('rTeks').scrollTop = 0; tick = setInterval(() => { $('rWaktu').textContent = mnt((Date.now() - t0) / 1000); }, 250); rekUI();
-  } catch (e) { matikan(); rec = null; rekUI(); $('rPesan').textContent = e && e.name === 'NotFoundError' ? 'Mikrofonnya tidak ketemu. Pakai perekam HP di bawah.' : 'Mikrofon belum diizinkan. Izinkan di browser, atau pakai perekam HP di bawah.'; }
+    r.start(500); $('rPesan').textContent = 'Lagi merekam. Kalau salah, ulangi kalimatnya aja.'; $('rTeks').scrollTop = 0; tick = setInterval(() => { $('rWaktu').textContent = mnt((Date.now() - t0) / 1000); }, 250); rekUI();
+  } catch (e) { matikan(); rec = null; rekUI(); $('rPesan').textContent = e && e.name === 'NotFoundError' ? 'Mikrofonnya tidak ketemu. Pakai tombol di bawah.' : 'Mikrofon belum diizinkan. Izinkan di browser, atau pakai tombol di bawah.'; }
   finally { $('rMulai').disabled = false; }
 };
-$('rFile').onchange = () => { const f = $('rFile').files[0]; if (f) { $('rPesan').textContent = f.name; terima(f); } $('rFile').value = ''; };
+for (const id of ['rFile', 'rHp']) $(id).onchange = () => { const f = $(id).files[0]; if (f) { if (rec) { rec.batal = true; rec.stop(); } $('rPesan').textContent = f.name; terima(f); } $(id).value = ''; };
 function tutupRekam() { if (rec) { rec.batal = true; rec.stop(); } matikan(); $('rDengar').pause(); $('rekam').hidden = true; document.body.style.overflow = ''; }
 $('rTutup').onclick = tutupRekam;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('rekam').hidden) tutupRekam(); });
-$('rPakai').onclick = async () => { N.audio = hasilRek; N.at = Date.now(); tutupRekam(); await simpan(N); tampil(N); dipilih = ''; kStatus(''); };
+$('rPakai').onclick = async () => { const a = hasilRek; tutupRekam(); await pasangSuara(rekUntuk, a); };
+/* suara baru: disimpan bersama scriptnya, dan langsung masuk kalau halaman edit sedang terbuka */
+async function pasangSuara(n, a) {
+  if (n) { n.audio = a; n.pot = null; n.at = Date.now(); await simpan(n); if (n === N || !N) tampil(n); else daftar(); kStatus(''); }
+  if (location.hash === '#edit') { const id = n ? n.id : ''; if (dipilih !== id) pilih(id); else if (n) muatSuara(n); if (!n) await vm.loadVo([a.name ? a : new File([a], 'Rekaman', { type: a.type })]); }
+  else dipilih = null;
+}
+const muatSuara = n => vm.loadVo([new File([n.audio], 'Rekaman ' + n.versi[n.cur].judul, { type: n.audio.type })], n.pot);
+$('btnRekamSini').onclick = () => bukaRekam(mem.get($('pickScript').value) || null);
+$('fVoHp').onchange = () => { const f = $('fVoHp').files[0]; $('fVoHp').value = ''; if (f) pasangSuara(mem.get($('pickScript').value) || null, f); };
+function pilihScript(judul) {
+  return new Promise(ok => {
+    const L = semua(), d = $('dlgScript'); $('dlgJudul').textContent = judul; $('dlgIsi').innerHTML = L.map(n => `<button data-id="${n.id}">${esc(n.versi[n.cur].judul)}</button>`).join('') + '<button data-id="">Tanpa script</button>';
+    let hasil = null; $('dlgIsi').onclick = e => { const b = e.target.closest('button'); if (b) { hasil = b.dataset.id; d.close(); } };
+    d.onclose = () => { if (hasil !== null) { location.hash = 'edit'; pilih(hasil); } ok(hasil); }; d.showModal();
+  });
+}
+async function suaraMasuk(f) { const id = await pilihScript('Suara ini untuk script yang mana?'); if (id !== null) { await new Promise(r => setTimeout(r)); await pasangSuara(mem.get(id) || null, f); } }
 
 /* ---------- sambungan ke edit video ---------- */
-let dipilih = '';
+let dipilih = '', isiTerakhir = '["",null]';
 function pilih(id) {
-  $('pickScript').value = id; if (dipilih === id) return; dipilih = id; const n = mem.get(id), v = n && n.versi[n.cur];
-  vm.pakaiNaskah(v ? JSON.parse(JSON.stringify(v)) : null); slots(); isiFoto();
-  if (n && n.audio) vm.loadVo([new File([n.audio], 'Rekaman ' + v.judul, { type: n.audio.type })]); else vm.hapusVo();
+  $('pickScript').value = id; if (dipilih === id) return; dipilih = id; const n = mem.get(id), v = n && n.versi[n.cur], isi = JSON.stringify([id, v]);
+  if (isi !== isiTerakhir) { isiTerakhir = isi; vm.hapusVo(); vm.pakaiNaskah(v ? JSON.parse(JSON.stringify(v)) : null); slots(); isiFoto(); } /* script yang sama: video yang sudah masuk jangan hilang */
+  if (n && n.audio) muatSuara(n); else vm.hapusVo();
 }
+/* hasil potongan disimpan bersama rekamannya, supaya tidak perlu dicek ulang */
+document.addEventListener('potongan', () => { const n = mem.get(dipilih); if (n && n.audio && vm.S.pot && vm.S.vo && vm.S.vo.size === n.audio.size) { n.pot = vm.S.pot.map(x => ({ ...x })); simpan(n); } });
 $('pickScript').onchange = () => pilih($('pickScript').value);
 const foto = new Map(); /* hasil pencarian per slot: { hasil, info, buka } */
 const google = q => 'https://www.google.com/search?udm=2&tbs=il:cl&q=' + encodeURIComponent(q);
@@ -353,6 +374,6 @@ function rute() {
 }
 addEventListener('hashchange', rute);
 gambarSudut(); kunciUI(); rute();
-muat().then(() => { if (!vm.store.get('warung_tanpa_contoh') && !mem.has(SAMPEL.id)) mem.set(SAMPEL.id, SAMPEL); const L = semua(); daftar(); if (L.length && !N) tampil(L[0]); });
-window.__kt = { cariBerita, mem, tampil, pilih, buat, perintah, baca, get N() { return N; } };
+const siap = muat().then(() => { if (!vm.store.get('warung_tanpa_contoh') && !mem.has(SAMPEL.id)) mem.set(SAMPEL.id, SAMPEL); const L = semua(); daftar(); if (L.length && !N) tampil(L[0]); });
+window.__kt = { siap, suaraMasuk, pilihScript, rekamTerakhir() { if (N) bukaRekam(N); }, cariBerita, mem, tampil, pilih, buat, perintah, baca, get N() { return N; } };
 }
