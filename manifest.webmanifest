@@ -2,31 +2,110 @@
   "id": "./",
   "name": "Bikin Konten Warung",
   "short_name": "Konten Warung",
-  "description": "Script, rekam suara, dan edit video untuk Toko Arief Sembako",
+  "description": "90 misi ngonten untuk Toko Arief Sembako: script, rekam suara, dan edit video",
   "lang": "id",
   "start_url": "./?app=1",
   "scope": "./",
   "display": "standalone",
   "background_color": "#3F2614",
-  "theme_color": "#6B4226",
+  "theme_color": "#3F2614",
   "icons": [
-    { "src": "ikon/192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "ikon/512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "ikon/maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "ikon/192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "ikon/512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "ikon/maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "Rekam suara", "url": "./?app=1&buka=rekam", "icons": [{ "src": "ikon/192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Bikin konten", "url": "./?app=1#konten", "icons": [{ "src": "ikon/192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Edit video", "url": "./?app=1#edit", "icons": [{ "src": "ikon/192.png", "sizes": "192x192", "type": "image/png" }] }
+    {
+      "name": "Misi hari ini",
+      "url": "./?app=1#misi",
+      "icons": [
+        {
+          "src": "ikon/192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Rekam suara",
+      "url": "./?app=1&buka=rekam",
+      "icons": [
+        {
+          "src": "ikon/192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Bikin konten",
+      "url": "./?app=1#konten",
+      "icons": [
+        {
+          "src": "ikon/192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Edit video",
+      "url": "./?app=1#edit",
+      "icons": [
+        {
+          "src": "ikon/192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ],
   "share_target": {
     "action": "./kiriman",
     "method": "POST",
     "enctype": "multipart/form-data",
-    "params": { "files": [
-      { "name": "suara", "accept": ["audio/*", ".m4a", ".mp3", ".wav", ".aac", ".ogg", ".opus", ".amr", ".3gp"] },
-      { "name": "video", "accept": ["video/*"] },
-      { "name": "foto", "accept": ["image/*"] }
-    ] }
+    "params": {
+      "files": [
+        {
+          "name": "suara",
+          "accept": [
+            "audio/*",
+            ".m4a",
+            ".mp3",
+            ".wav",
+            ".aac",
+            ".ogg",
+            ".opus",
+            ".amr",
+            ".3gp"
+          ]
+        },
+        {
+          "name": "video",
+          "accept": [
+            "video/*"
+          ]
+        },
+        {
+          "name": "foto",
+          "accept": [
+            "image/*"
+          ]
+        }
+      ]
+    }
   }
 }

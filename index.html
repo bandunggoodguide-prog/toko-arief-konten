@@ -29,15 +29,14 @@ window.BRAND = {
   font: '',                     // nama font Google, misal 'Poppins'. Kosong = Nunito Sans
 };
 </script>
-<meta name="claude:search" content="Alat bikin konten untuk pemilik warung sampai grosir. Tulis satu info singkat, lalu dapat script video satu menit dengan berita terkini dan daftar footage, rekam suara sambil membaca script, dan susun videonya sampai jadi. Halaman awal bergambar kartun penjaga Toko Arief Sembako dengan dua tombol: Bikin konten dan Edit video.">
+<meta name="claude:search" content="Alat bikin konten untuk pemilik warung sampai grosir. Tulis satu info singkat, lalu dapat script video satu menit dengan berita terkini dan daftar footage, rekam suara sambil membaca script, dan susun videonya sampai jadi. Dimainkan seperti game: 90 misi, tiap misi satu video, dan tiap misi beres dapat satu bonus liburan dari Jakarta sampai umroh.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bree+Serif&display=swap" rel="stylesheet">
 <link href="konten.css" rel="stylesheet">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@600;700;900&family=Figtree:wght@500;700;900&family=Caveat:wght@600;700&family=Abril+Fatface&family=Special+Elite&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--or:#0F766E;--on:#fff;--burnt:#0A4F4A;--tint:light-dark(color-mix(in srgb,var(--or) 10%,#fff),color-mix(in srgb,var(--or) 25%,#15130f));--bg:light-dark(color-mix(in srgb,var(--or) 4%,#fff),#141311);--card:light-dark(#FFFFFF,#231B15);--ink:light-dark(#1C1A18,#F6EEE6);--mut:light-dark(#6B6058,#B9AA9C);--line:light-dark(color-mix(in srgb,var(--or) 18%,#e6e2dd),#3A3530)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--or:#2B2A27;--on:#fff;--ak:#B4552D;--burnt:#1F1E1D;--tint:#F3F1EA;--bg:#FAF9F5;--card:#FFFFFF;--ink:#1F1E1D;--mut:#6B6860;--line:#E6E3DA}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--bf,Avenir),"Nunito Sans",Figtree,system-ui,sans-serif;overflow-x:clip}
@@ -164,7 +163,7 @@ button.link{min-height:0;padding:0 4px;border:0;background:none;color:var(--or);
 .sw2 i:first-child{border-radius:999px 0 0 999px}.sw2 i:last-child{border-radius:0 999px 999px 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<meta name="theme-color" content="#6B4226">
+<meta name="theme-color" content="#3F2614">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Konten Warung">
 <link rel="apple-touch-icon" href="ikon/180.png">
@@ -179,13 +178,18 @@ if (!window.claude && !window.IPHONE) { const l = document.createElement('link')
 <div id="vHome" class="toko">
   <div class="gambar"><div class="art"><img src="home.jpg" alt="Kartun Pak Arief ngonten di Toko Arief Sembako, Mekarsari. Papan: Tips &amp; Trik Cuan Ngonten Sembako!"><h1>Bikin Konten Warung</h1></div></div>
   <nav class="papan" aria-label="Pilih"><p id="hiName"></p>
-    <a href="#konten" class="p1"><b>Bikin konten</b><span>Tulis info singkat, langsung ada scriptnya</span></a>
-    <a href="#edit" class="p2"><b>Edit video</b><span>Masukkan suara dan video, tinggal simpan</span></a>
+    <div id="homeGame"></div>
+    <div class="p4"><a href="#peta">Peta misi</a><a href="#konten">Bikin bebas</a><a href="#edit">Edit video</a></div>
     <div id="pasang" class="pasang" hidden><button id="btnPasang"><img src="ikon/192.png" alt="" width="44" height="44"><span><b>Pasang di HP</b><small>Besok tinggal klik ikonnya</small></span></button><p id="pasangCara" role="status" hidden></p></div>
   </nav>
   <span id="blogo" hidden></span>
 </div>
-<div class="bar" id="bar0" hidden><a href="#" aria-label="Kembali ke halaman awal">‹ Kembali</a><nav><a href="#konten">Bikin konten</a><a href="#edit">Edit video</a></nav></div>
+<div class="bar" id="bar0" hidden><a href="#" aria-label="Kembali ke halaman awal">‹ Awal</a><nav><a href="#misi">Misi</a><a href="#peta">Peta</a><a href="#konten">Script</a><a href="#edit">Edit</a></nav></div>
+<a id="pita" class="pita" href="#misi" hidden></a>
+<main class="wrap gm" id="vMisi" hidden></main>
+<main class="wrap gm" id="vPeta" hidden></main>
+<main class="wrap gm" id="vTujuan" hidden></main>
+<main class="wrap gm" id="vHadiah" hidden></main>
 <main class="wrap" id="vKonten" hidden>
   <h1 class="vt">Bikin konten</h1>
   <div class="kk">
@@ -281,7 +285,8 @@ if (!window.claude && !window.IPHONE) { const l = document.createElement('link')
     <div id="out" hidden>
       <div class="done"><img data-hero alt="" hidden><div><strong id="doneTitle">Yeay, videonya jadi!</strong><span class="muted" id="doneSub"></span></div></div>
       <video id="outVid" controls playsinline></video>
-      <div class="row"><button class="primary" id="btnDl">Simpan video</button></div>
+      <div class="puas" id="puas"><h3>Sudah puas dengan editanmu?</h3><div class="row"><button class="primary" id="btnPuas">Sudah, bagikan</button><button id="btnBelum">Belum, edit lagi</button></div></div>
+      <div class="row"><button id="btnDl">Simpan video</button></div>
       <p class="muted" id="dlInfo"></p>
       <div class="row"><button id="btnRevAt">Revisi bagian di detik ini</button></div>
     </div>
@@ -303,7 +308,9 @@ if (!window.claude && !window.IPHONE) { const l = document.createElement('link')
   </aside>
 </main>
 <script src="potong.js"></script>
+<script src="misi-data.js" defer></script>
 <script src="konten.js" defer></script>
+<script src="misi.js" defer></script>
 <script src="aplikasi.js" defer></script>
 
 <script>
@@ -317,7 +324,7 @@ const orA = a => `rgba(${rgbOf(OR).join(',')},${a})`;
 const lum = h => { const [r, g, b] = rgbOf(h).map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
 const ON = lum(OR) > .36 ? INK : '#FFFFFF';
 (() => {
-  const st = document.documentElement.style; st.setProperty('--or', OR); st.setProperty('--burnt', BURNT); st.setProperty('--on', ON); if (B.font) st.setProperty('--bf', `"${B.font}"`);
+  const st = document.documentElement.style; if (B.font) st.setProperty('--bf', `"${B.font}"`);
   if (B.font) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(B.font)}:wght@700;900&display=swap`; l.onerror = () => {}; document.head.append(l); }
   document.title = 'Bikin Konten Warung';
   if (B.logo) { const i = new Image(); i.src = B.logo; i.alt = B.nama; $('blogo').append(i); } else $('blogo').textContent = B.nama;
@@ -368,10 +375,9 @@ const HERO = B.foto;
 if (HERO) document.querySelectorAll('img[data-hero]').forEach(i => { i.src = HERO; i.hidden = false; });
 const heroImg = new Image(); if (HERO) heroImg.src = HERO; heroImg.onload = () => { if (!S.plan) idle(); };
 function idle() {
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = OR; ctx.fillRect(0, 0, W, H);
-  ctx.drawImage(paper(W, H, OR, 3), 0, 0); const v = H > W;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#ECE9DF'; ctx.fillRect(0, 0, W, H); const v = H > W;
   if (heroImg.complete && heroImg.naturalWidth) { const w = v ? W * .74 : W * .4, h = w * .75; sticker(heroImg, W / 2, v ? H * .38 : H * .4, w, h, .04, { polaroid: true, label: B.fotoCaption }); }
-  ctx.fillStyle = ON; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#6B6860'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = font(v ? 76 : 64, 'cav'); ctx.fillText(callName() ? `Hi ${callName()}!` : B.sapaan, W / 2, v ? H * .64 : H * .78);
   ctx.font = font(v ? 44 : 38, 'fig', 700); ctx.fillText('Videomu nanti tampil di sini', W / 2, v ? H * .64 + 90 : H * .78 + 70);
 }
@@ -1127,8 +1133,8 @@ $('btnRender').onclick = async () => {
     if ($('outVid').src) URL.revokeObjectURL($('outVid').src); $('outVid').src = URL.createObjectURL(S.blob); $('out').hidden = false;
     $('dlInfo').textContent = `${S.fname} · ${(S.blob.size / 1e6).toFixed(1)} MB` + (ext === 'webm' ? ' · Kalau nanti susah diupload, buat ulang lewat Chrome di laptop, ya.' : '');
     $('doneTitle').textContent = callName() ? `Yeay, videonya jadi, ${callName()}!` : 'Yeay, videonya jadi!';
-    $('doneSub').textContent = B.terimaKasih + ' Tinggal simpan, lalu upload.';
-    $('bar').style.width = '100%'; status('Selesai! Tonton dulu, lalu simpan videonya.'); $('out').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    $('doneSub').textContent = 'Tonton dulu sampai habis.';
+    $('bar').style.width = '100%'; status('Selesai! Tonton dulu sampai habis.'); document.dispatchEvent(new CustomEvent('videojadi')); $('out').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (e) { status('Waduh, videonya gagal dibuat. Coba klik "Jadikan video" sekali lagi, ya.', true); }
   finally { S.busy = false; $('btnRender').disabled = false; $('btnPlay').disabled = false; $('seek').disabled = false; }
 };
