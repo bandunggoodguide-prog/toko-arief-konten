@@ -1,11 +1,11 @@
-/* Bikin konten: info singkat -> script satu menit + daftar footage -> rekam suara -> edit video */
+/* Bikin konten: info singkat -> script pendek, sekitar setengah menit + daftar footage -> rekam suara -> edit video */
 {
 'use strict';
 const vm = window.__vm, $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mnt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const kata = t => String(t).split(/\s+/).filter(Boolean).length;
-const KATA_PER_DETIK = 2.5; /* 150 kata = 1 menit, patokan script BGG */
+const KATA_PER_DETIK = 2.5; /* 75 kata = 30 detik */
 
 const SUDUT = {
   auto: ['Pilihkan', 'pilih sendiri. Dalam hati, bayangkan info ini dibawa lima cara: bedah harga, tips, curhat, bikin ketawa, pro kontra. Nilai masing-masing dari empat hal: bikin berhenti scroll, ditonton sampai habis, memancing komentar, dan pengen dikirim ke teman sesama warung. Tulis HANYA yang nilainya paling tinggi, dan jangan sebut penilaiannya'],
@@ -16,35 +16,28 @@ const SUDUT = {
   debat: ['Pro kontra', 'dua pilihan yang sama-sama masuk akal dan sering diperdebatkan sesama pemilik warung'],
 };
 
-/* contoh awal, supaya halaman tidak kosong. Beritanya asli dan sudah dicek 26 Desember 2026. */
+/* contoh awal, supaya halaman tidak kosong, sekaligus contoh rasa untuk AI */
 const SAMPEL = {
   id: 'contoh2', at: 0, info: 'Harga tepung naik jadi 20.000 per bungkus', sudut: 'harga', cur: 0, audio: null, versi: [{
     judul: 'Tepung 20 ribu, warung yang diomelin', hookLayar: 'Tepung 20 ribu, warung yang diomelin', emosi: 'Kesal karena disalahkan, lalu lega karena ada jalan keluar',
     baris: [
-      { teks: '"Bu, tepung kok dua puluh ribu? Kemarin masih murah!" Nah, omongan gini nih yang bikin kita ngelus dada.' },
-      { teks: 'Dikiranya kita yang naikin. Padahal pas belanja, kita juga melongo liat notanya.' },
-      { teks: 'Bukan di sini doang, lho. Di berita, pedagang di Makassar bilang terigu yang tadinya sembilan ribuan sekilo, sekarang dua puluh ribu.' },
-      { teks: 'Tukang gorengan di Surabaya lebih nyesek. Modalnya naik, gorengannya tetep seribu lima ratus.' },
-      { teks: 'Coba deh kita itung. Misal modal tepung dua puluh ribu, dijual dua puluh satu ribu. Untungnya seribu perak. Kepotong plastik, kepotong ongkos, sisa apa?' },
-      { teks: 'Makanya, coba bungkusin setengah kiloan. Yang beli gak kaget, kita juga gak nombok.' },
-      { teks: 'Terus kalau besok ada yang ngomel lagi, senyumin aja, tunjukin notanya. Di warungmu gimana, harganya ikut naik, atau ditahan dulu biar pelanggan gak pindah?' },
+      { teks: '"Bu, tepung kok dua puluh ribu? Kemarin masih murah!"' },
+      { teks: 'Lah, dikira aku yang naikin.' },
+      { teks: 'Pas belanja, aku juga kaget liat notanya.' },
+      { teks: 'Misal modalnya dua puluh, dijual dua satu. Untungnya? Seribu perak.' },
+      { teks: 'Makanya sekarang kubungkusin setengah kilo. Yang beli gak kaget, aku gak nombok.' },
+      { teks: 'Masih ada yang ngomel? Kutunjukin notanya. Kamu tim naikin harga, atau tahan dulu?' },
     ],
-    caption: 'Tepung naik, yang kena omel warung duluan.\n\nPadahal modal belanjanya juga naik. Sebelum nahan harga, itung dulu untungnya sisa berapa.\n\nKamu tim ikut naik atau tahan dulu? Tulis di komentar.',
+    caption: 'Tepung naik, yang kena omel warung duluan.\n\nKamu tim naikin harga atau tahan dulu?',
     hashtag: ['#warungkelontong', '#pedagangwarung', '#hargatepung'],
     footage: [
-      { jenis: 'rekam', shot: 'Tepung di rak, tangan nempel harga baru', detik: 7, baris: [1], tips: 'Dekat banget sampai angkanya kebaca' },
-      { jenis: 'rekam', shot: 'Nota belanja dipegang di atas meja', detik: 5, baris: [2], tips: 'Dari atas, jari nunjuk ke harga tepung' },
-      { jenis: 'rekam', shot: 'Tumpukan stok tepung di warung', detik: 8, baris: [3], tips: 'Geser HP pelan dari kiri ke kanan' },
-      { jenis: 'foto', shot: 'Gorengan', cari: 'gorengan', detik: 6, baris: [4], tips: '' },
-      { jenis: 'rekam', shot: 'Kalkulator di meja kasir', detik: 10, baris: [5], tips: 'Ketik 21.000 dikurangi 20.000' },
-      { jenis: 'rekam', shot: 'Nimbang tepung setengah kilo', detik: 6, baris: [6], tips: 'Dari sendokan pertama sampai plastiknya diikat' },
-      { jenis: 'rekam', shot: 'Kamu di balik meja warung', detik: 10, baris: [7], tips: 'Lihat ke kamera, senyum di akhir' },
+      { jenis: 'rekam', shot: 'Tangan nempel harga baru di tepung', detik: 5, baris: [1], tips: 'Dekat banget sampai angkanya kebaca' },
+      { jenis: 'rekam', shot: 'Muka kamu kaget lihat nota', detik: 6, baris: [2, 3], tips: 'Notanya ikut kelihatan' },
+      { jenis: 'rekam', shot: 'Kalkulator di meja kasir', detik: 5, baris: [4], tips: 'Ketik 21.000 dikurangi 20.000' },
+      { jenis: 'rekam', shot: 'Nimbang tepung setengah kilo', detik: 6, baris: [5], tips: 'Sampai plastiknya diikat' },
+      { jenis: 'rekam', shot: 'Kamu di balik meja warung', detik: 6, baris: [6], tips: 'Lihat ke kamera, senyum di akhir' },
     ],
-    sumber: [
-      { judul: 'CNN Indonesia, 16 Desember 2026: harga tepung di Makassar', url: 'https://www.cnnindonesia.com/ekonomi/20261216115905-92-1439489/tepung-tapioka-tembus-rp21-ribu-per-kg-di-makassar-terigu-rp16-ribu' },
-      { judul: 'Suara Jatim, 16 Desember 2026: penjual gorengan Surabaya', url: 'https://jatim.suara.com/read/2026/12/16/205507/harga-tepung-terigu-naik-penjual-gorengan-surabaya-tahan-harga-rp1500-meski-untung-tergerus' },
-    ],
-    cek: ['Ganti modal dan harga jual di baris 5 dengan angka warungmu'],
+    cek: ['Ganti modal dan harga jual di baris 4 dengan angka warungmu'],
   }],
 };
 const contoh = n => n.id.startsWith('contoh');
@@ -59,15 +52,14 @@ async function buang(id) { mem.delete(id); const d = await buka(); if (d) d.tran
 const semua = () => [...mem.values()].sort((a, b) => b.at - a.at);
 
 /* ---------- mesin penulis: Claude kalau dibuka di Claude, Gemini kalau di browser biasa ---------- */
-let sample = null, bisaCari = false;
-const siapAI = (async () => { if (!window.claude) return; try { sample = await window.claude.use('sample'); if (sample) bisaCari = !!(await sample.limits()).webSearch; } catch (e) {} })();
+let sample = null;
+const siapAI = (async () => { if (!window.claude) return; try { sample = await window.claude.use('sample'); } catch (e) {} })();
 let kunciDitolak = false;
 const kunciUI = (minta = false) => { $('kunciJudul').textContent = kunciDitolak ? 'Kode Gemini-nya ditolak Google' : 'Penulis scriptnya belum tersambung'; $('kunciRow').hidden = !!window.claude || (!!vm.gKey() && !kunciDitolak) || (!minta && $('kunciRow').hidden); if (minta) $('kunciRow').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 
 function perintah(info, sudut, lama, ubah) {
-  const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
   const hookLama = [...lama, ...semua().filter(n => !contoh(n)).slice(0, 8).map(n => n.versi[n.cur])].map(v => v.baris[0].teks);
-  return `Kamu penulis script video pendek berbahasa Indonesia untuk Facebook Pro (Reels) dan YouTube Shorts. Hari ini ${tgl}.
+  return `Kamu penulis script video pendek berbahasa Indonesia untuk Facebook Pro (Reels) dan YouTube Shorts. Tulisanmu pendek, ngena, dan nyambung.
 
 PENONTON: orang yang ngewarung, dari warung kecil di depan rumah sampai yang sudah grosir. Mereka jaga warung dari pagi, untungnya tipis, ekonomi lagi berat, dan banyak orang lain ikut buka usaha. Mereka mau merasa ada yang ngerti, lalu dapat sesuatu yang bisa dipakai besok.
 
@@ -75,50 +67,48 @@ INFO DARI PENGGUNA (ini inti videonya):
 """${info}"""
 SUDUT: ${SUDUT[sudut][1]}.
 ${ubah ? `PERMINTAAN PERUBAHAN: """${ubah}"""\nVersi sekarang:\n${lama[lama.length - 1].baris.map((b, i) => `${i + 1}. ${b.teks}`).join('\n')}\n` : ''}
-SUPAYA DITONTON SAMPAI HABIS (yang dihitung Facebook dan YouTube)
-- Dua detik pertama menentukan. Hook langsung masuk ke tengah kejadian: omongan orang, angka, atau sesuatu yang salah. Jangan salam, jangan perkenalan, jangan "di video ini".
-- Baris 2 menahan jawabannya. Penonton harus penasaran satu hal yang baru dijawab di baris 6.
-- Baris 4 atau 5 ada belokan: hitungan yang mengagetkan, pembeli yang ternyata benar, atau kejadian yang gak ketebak.
-- Tiap baris membawa hal baru. Kalau satu kalimat dibuang dan videonya tetap ngerti, buang.
-- Baris terakhir nyambung lagi ke kalimat pertama, supaya enak ditonton ulang.
-- Penonton harus bilang "ini gue banget" dan pengen ngirim ke teman yang juga punya warung. Pertanyaan di akhir harus gampang dijawab dengan satu kata.
+PANJANGNYA
+- 6 baris, total 50-70 kata, sekitar setengah menit. Jangan lebih.
+- Satu baris satu atau dua kalimat pendek, maksimal 14 kata. Kalau bisa lima kata, jangan sepuluh.
 
-LANGKAH
-1. Cari di web berita Indonesia 30 hari terakhir yang nyambung dengan info itu (harga, pasokan, daya beli, aturan, kejadian di pasar). Pilih 1-2 yang paling dekat dengan hidup pemilik warung. Kalau infonya soal kelakuan pembeli, curhat, atau tips dan beritanya terasa dipaksakan, tulis tanpa berita.
-2. Tulis script satu menit.
+HARUS NYAMBUNG (paling penting)
+- Satu kejadian, satu masalah, dari awal sampai akhir. Tidak pindah topik. Kalau infonya berupa daftar atau kumpulan, ambil SATU yang paling seru, sisanya buang.
+- Tiap baris adalah akibat, jawaban, atau bantahan dari baris tepat di atasnya. Sebelum menjawab, baca dari baris 1 sampai 6: kalau ada yang bikin orang bertanya "lho, kok tiba-tiba ke situ?", tulis ulang.
+- Kejadiannya konkret: siapa bilang apa, tangan ngapain, muka siapa berubah. Bukan pendapat umum seperti "cari receh memang susah".
+- Yang ditanya di awal harus kejawab. Barang, orang, dan angkanya sama terus.
 
-CARA NGOMONG (paling penting)
-Yang bicara adalah orang warung, lagi ngobrol sama sesama orang warung di depan etalase. Bukan pembawa berita, bukan motivator, bukan iklan.
-- Satu kejadian yang jalan terus dari awal sampai akhir. Tiap baris nyambung karena menjawab, membantah, atau nerusin baris sebelumnya. Kalau dua baris bisa ditukar tempatnya, berarti belum ngalir.
-- Pakai obrolan nyata: omongan pembeli ("Bu, kok naik lagi?"), nota, timbangan, utang di buku, stok, sales, uang kembalian.
-- Kalimat pendek, boleh gak lengkap. Boleh nanya terus dijawab sendiri: "Untungnya? Seribu perak."
-- Penyambung gonta-ganti: nah, lah, eh, terus, padahal, makanya, coba, ya gimana. Satu penyambung maksimal dua kali.
-- Kata "jadi" MAKSIMAL SATU KALI di seluruh script, dan jangan pernah mengawali kalimat dengan "Jadi". Untuk harga pakai "sekarang", "tembus", atau "nyampe".
-- Berita dibawa kayak ngobrol: "Di berita, pedagang di Makassar bilang...". Bukan bahasa koran.
-- Pakai: udah, gak, aja, banget, kita, nih, sih, lho. Angka ditulis seperti diucapkan (dua puluh ribu). Bela orang warung tanpa merendahkan pembeli.
-- Jangan pakai: "Faktanya", "Plot twist", "Kuncinya", "Bayangkan", "Tahukah kamu", "Halo guys", "solusinya adalah", "di tengah kondisi", tanda pisah panjang.
+SUSUNAN
+1. Hook, maksimal 10 kata: omongan pembeli atau kejadian yang bikin kesal, kaget, ketawa, atau terharu. Tanpa salam dan perkenalan.
+2. Reaksi spontan orang warungnya, sangat pendek.
+3. Kenapa bisa begitu, atau kejadiannya makin parah.
+4. Pukulannya: satu fakta, hitungan, atau kenyataan yang bikin penonton bilang "iya bener banget".
+5. Jalan keluar yang dipakai di warung, atau ujung kejadiannya.
+6. Balik ke hook, lalu SATU pertanyaan "pilih ini atau itu" yang lahir dari kejadiannya dan gampang dijawab satu kata.
 
-SUSUNAN (7 baris, total 130-150 kata)
-Baris 1, HOOK: maksimal 14 kata. Langsung masuk ke omongan atau kejadian yang bikin kesal, kaget, takut rugi, terharu, atau bangga.
-Baris 2: reaksi spontan orang warungnya.
-Baris 3-4: berita terkini, sebut tempat dan angkanya. Kalau tanpa berita, kejadiannya makin seru di sini.
-Baris 5-6: hitungan sederhana atau cara yang bisa dicoba besok.
-Baris 7: balik ke kejadian di hook, lalu tutup dengan SATU pertanyaan pilihan yang gampang dijawab di komentar. Jangan minta like, follow, atau beli.
+CARA NGOMONG
+Orang warung ngobrol sama sesama orang warung. Bukan pembawa berita, motivator, atau iklan.
+- Boleh nanya lalu dijawab sendiri: "Untungnya? Seribu perak."
+- Pakai: udah, gak, aja, banget, kita, sih. Konsisten pakai "aku". Angka ditulis seperti diucapkan (dua puluh ribu).
+- Kata "jadi" maksimal satu kali, jangan di awal kalimat. Penyambung (nah, lah, padahal, makanya) masing-masing maksimal satu kali.
+- Jangan pakai: "Faktanya", "Kuncinya", "Bayangkan", "Tahukah kamu", "Halo guys", tanda pisah panjang. Jangan minta like, follow, atau beli.
 
-CONTOH RASA (tiru cara ngomongnya, jangan salin isinya):
+DUA CONTOH (tiru pendeknya, nyambungnya, dan pukulannya. Jangan salin isinya):
 ${SAMPEL.versi[0].baris.map(b => b.teks).join('\n')}
 
-KEJUJURAN
-Info pengguna adalah pengalaman di warungnya, jangan dibilang berlaku di seluruh Indonesia. Angka lain hanya dari berita yang kamu temukan. Kalau pengguna tidak menulis harga, modal, atau jumlahnya, JANGAN menulisnya seolah kejadian asli: pakai "misal modalnya ..." di kalimat itu juga, lalu masukkan angkanya ke "cek" supaya diganti. Kejadian warung yang tidak ditulis pengguna harus yang umum terjadi, dan masuk ke "cek" supaya pengguna menggantinya kalau tidak benar. Jangan mengarang testimoni, kutipan, atau janji penghasilan. Jangan memihak partai atau tokoh politik, dan jangan pakai musibah sebagai hook. Kalau tidak menemukan berita yang cocok, tulis scriptnya tanpa berita dan isi "berita" dengan string kosong.
-${hookLama.length ? `\nHOOK YANG SUDAH PERNAH DIPAKAI, jangan diulang atau dibuat mirip:\n${hookLama.map(h => '- ' + h).join('\n')}\n` : ''}
-GAMBAR: 5-7 buah, tiap baris script harus kebagian.
-- Gambar pertama harus yang paling bikin berhenti scroll: ada gerakan, tangan, atau muka orang.
-- "rekam": video pendek pakai HP. SEMUA harus bisa diambil di dalam warung sendiri, dengan barang dan orang yang memang ada di situ (rak, stok, meja kasir, nota, kalkulator, timbangan, buku utang, etalase, tangan, pemilik warung). Jangan pernah menyuruh pergi ke pasar, pabrik, toko lain, atau tukang jualan lain.
-- "foto": hanya untuk hal yang disebut di script tapi tidak ada di warung (misalnya gorengan, pasar, pabrik). Maksimal 2. Isi "cari" dengan 1-3 kata benda untuk mencari fotonya. Jangan orang tertentu.
-"detik" kira-kira sepanjang barisnya dibaca.
+Beli telur satu butir. Bayarnya seratus ribu.
+Jam enam pagi, lho.
+Laci baru dibuka, isinya masih recehan.
+Kutolak, dia pergi. Kulayani, kembalianku ludes sama satu telur.
+Akhirnya telurnya kukasih dulu, bayarnya siang aja.
+Siangnya dia balik. Uangnya seratus ribu lagi. Kamu layani, atau suruh tukar dulu?
 
-Balas HANYA satu objek JSON, tanpa penjelasan dan tanpa penanda sitasi:
-{"judul":"maksimal 7 kata","hookLayar":"tulisan besar di awal video, maksimal 7 kata","emosi":"emosi yang dimainkan, satu kalimat pendek","baris":[{"teks":"..."}],"berita":"berita yang dipakai, satu kalimat, dengan media dan tanggalnya","caption":"3 paragraf pendek, diakhiri pertanyaan","hashtag":["#..."],"footage":[{"jenis":"rekam atau foto","cari":"kata pencarian, hanya untuk foto","shot":"isi gambarnya, maksimal 7 kata","detik":6,"baris":[1],"tips":"cara ngambil gambarnya, satu kalimat"}],"cek":["maksimal 3, hanya angka, berita, atau kejadian di script yang harus dipastikan benar oleh pengguna"]}`;
+KEJUJURAN
+JANGAN menyebut berita, media, sumber, data, atau kejadian di kota lain. Kalau pengguna tidak menulis harga atau jumlahnya, lebih baik tanpa angka. Kalau hitungannya memang inti videonya, WAJIB ada kata "misal" di kalimat itu, hitungannya harus benar, dan angkanya masuk ke "cek". Jangan mengarang janji penghasilan. Jangan merendahkan pembeli, jangan bawa politik, jangan pakai musibah sebagai hook.
+${hookLama.length ? `\nHOOK YANG SUDAH PERNAH DIPAKAI, jangan diulang atau dibuat mirip:\n${hookLama.map(h => '- ' + h).join('\n')}\n` : ''}
+GAMBAR: 4-5 video pendek pakai HP, semua baris kebagian. SEMUA diambil di dalam warung sendiri, dengan barang dan orang yang memang ada di situ. Yang pertama paling bikin berhenti scroll: ada gerakan, tangan, atau muka orang. Hanya kalau script menyebut barang yang tidak ada di warung, satu gambar boleh "foto" dengan "cari" 1-3 kata benda.
+
+Balas HANYA satu objek JSON, tanpa penjelasan:
+{"alur":"rencanakan dulu dalam satu kalimat: siapa, masalahnya apa, ujungnya gimana","judul":"maksimal 6 kata","hookLayar":"tulisan di awal video, maksimal 6 kata","baris":[{"teks":"..."}],"caption":"2 kalimat pendek, yang kedua pertanyaan","hashtag":["3 buah"],"footage":[{"jenis":"rekam","shot":"isi gambarnya, maksimal 6 kata","detik":5,"baris":[1],"tips":"maksimal 8 kata"}],"cek":["maksimal 2, hanya angka atau kejadian yang harus diganti pengguna, kosong kalau tidak ada"]}`;
 }
 /* jaga-jaga kalau AI tetap mengawali kalimat dengan "Jadi" */
 const tanpaJadi = t => t.replace(/(^|[.!?]\s+)Jadi(?:\s+(?:gini|begini)[.,:]?|,)?\s+(\S)/g, (m, a, b) => a + b.toUpperCase());
@@ -128,39 +118,19 @@ function baca(txt) {
   const baris = (Array.isArray(j.baris) ? j.baris : []).map(x => ({ teks: tanpaJadi(str(x && x.teks != null ? x.teks : x)) })).filter(x => x.teks); if (baris.length < 3) throw new Error('format');
   const L = x => Array.isArray(x) ? x : [];
   return {
-    judul: str(j.judul, 90) || str(j.hookLayar, 90) || 'Script baru', hookLayar: str(j.hookLayar, 70), emosi: str(j.emosi, 160), berita: str(j.berita, 400), baris, caption: str(j.caption, 1500),
+    judul: str(j.judul, 90) || str(j.hookLayar, 90) || 'Script baru', hookLayar: str(j.hookLayar, 70), baris, caption: str(j.caption, 1500),
     hashtag: L(j.hashtag).map(x => str(x, 40)).filter(Boolean).slice(0, 6), cek: L(j.cek).map(x => str(x, 200)).filter(Boolean).slice(0, 4),
     footage: L(j.footage).slice(0, 8).map(f => ({ jenis: f.jenis === 'foto' ? 'foto' : 'rekam', cari: str(f.cari, 60) || str(f.shot, 60), shot: str(f.shot, 160), detik: Math.min(30, Math.max(2, Math.round(+f.detik) || 5)), tips: str(f.tips, 200), baris: L(f.baris).map(Number).filter(n => n >= 1 && n <= baris.length) })).filter(f => f.shot),
   };
 }
 const https = u => /^https?:\/\//.test(u || '');
-async function tulis(p, sinyal, info) {
+async function tulis(p, sinyal) {
   await siapAI;
-  if (window.claude) {
-    if (!sample) throw { code: 'not_granted' };
-    const r = await sample(p, { cache: false, signal: sinyal, ...(bisaCari ? { webSearch: true } : {}) });
-    const v = baca(r.text); v.sumber = (r.sources || []).filter(s => https(s.url)).map(s => ({ judul: s.title || s.url, url: s.url })); return v;
-  }
-  /* Pencarian Google di Gemini hanya untuk akun Google AI berbayar. Kode gratis membaca halaman pencarian media lewat url_context. */
-  if (googleCari) {
-    try {
-      const { teks, c } = await gemini(TULIS.slice(0, 2), p, [{ google_search: {} }], sinyal, baca, 40000), g = c.groundingMetadata || {}, v = baca(teks);
-      v.sumber = (g.groundingChunks || []).map(x => x.web).filter(w => w && https(w.uri)).map(w => ({ judul: w.title || w.uri, url: w.uri })); v.saran = g.searchEntryPoint?.renderedContent || ''; return v;
-    } catch (e) { if (sinyal.aborted || e.code === 'kunci') throw e; if (e.code === 429) googleCari = false; }
-  }
-  const berita = await cariBerita(info, sinyal);
-  const { teks, c } = await gemini(TULIS, p + (berita.length ? `
-
-BERITA YANG SUDAH DICARIKAN (ganti langkah 1, jangan pakai berita lain). Buka alamatnya untuk mengambil angka dan tempatnya:
-${berita.map((x, i) => `${i + 1}. ${x.judul} (${x.media}, ${x.tanggal}). ${x.ringkas} ${x.url}`).join('\n')}
-Pakai 1-2 yang nyambung. Kalau barangnya beda dengan info pengguna (misalnya tapioka, bukan terigu), sebut apa adanya. Kalau tidak ada yang nyambung, tulis tanpa berita.` : `
-
-Tidak ada berita yang ditemukan. Lewati langkah 1, jangan menyebut berita atau angka dari luar info pengguna, dan isi "berita" dengan string kosong. Baris 3-4 diisi kejadian sehari-hari di warung.`), berita.length ? [{ url_context: {} }] : null, sinyal, baca);
-  const v = baca(teks), buka = (c.urlContextMetadata?.urlMetadata || []).filter(u => /SUCCESS/.test(u.urlRetrievalStatus)).map(u => u.retrievedUrl);
-  const kena = berita.filter(x => buka.includes(x.url)); v.sumber = v.berita ? (kena.length ? kena : berita).map(x => ({ judul: `${x.media}, ${x.tanggal}: ${x.judul}`, url: x.url })) : []; return v;
+  if (window.claude) { if (!sample) throw { code: 'not_granted' }; return baca((await sample(p, { cache: false, signal: sinyal })).text); }
+  return baca((await gemini(TULIS, p, null, sinyal, baca, 6000)).teks);
 }
-const TULIS = ['gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'], RINGAN = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite'];
-let googleCari = true;
+/* urutan dari hasil uji: yang pertama paling ngena dan tetap cepat, sisanya cadangan. Kalau 6 detik belum selesai, model berikutnya ikut menulis dan yang duluan selesai dipakai */
+const TULIS = ['gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.5-flash', 'gemini-flash-lite-latest'];
 async function sekali(m, body, sinyal, cek) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', signal: sinyal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': vm.gKey() }, body });
   /* hanya penolakan kode yang menghentikan semuanya. 400 atau 403 karena hal lain: coba model berikutnya, kodenya tidak pernah dihapus */
@@ -171,7 +141,7 @@ async function sekali(m, body, sinyal, cek) {
 }
 /* Server Gemini sering penuh. Kalau satu model gagal atau lebih lama dari `sabar`, model berikutnya ikut dicoba. Jawaban pertama yang benar dipakai. */
 function gemini(model, p, tools, sinyal, cek, sabar = 20000) {
-  const body = JSON.stringify({ contents: [{ parts: [{ text: p }] }], ...(tools ? { tools } : {}), generationConfig: { temperature: 1, thinkingConfig: { thinkingLevel: 'low' } } });
+  const body = JSON.stringify({ contents: [{ parts: [{ text: p }] }], ...(tools ? { tools } : {}), generationConfig: { temperature: 1, responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'minimal' } } });
   return new Promise((ok, gagal) => {
     const ctl = new AbortController(); let i = 0, aktif = 0, jam = 0, akhir = 0, beres = false;
     const selesai = (f, x) => { if (beres) return; beres = true; clearTimeout(jam); clearTimeout(batas); sinyal.removeEventListener('abort', batal); f(x); ctl.abort(); };
@@ -184,20 +154,6 @@ function gemini(model, p, tools, sinyal, cek, sabar = 20000) {
     if (sinyal.aborted) return batal(); sinyal.addEventListener('abort', batal); lanjut();
   });
 }
-const larik = t => { const a = t.indexOf('['), b = t.lastIndexOf(']'); const j = a < 0 || b < a ? [] : JSON.parse(t.slice(a, b + 1)); return Array.isArray(j) ? j : []; };
-async function cariBerita(info, sinyal) {
-  try {
-    const k = larik((await gemini(RINGAN, `Pemilik warung menulis info ini: """${info}"""\nBuat 2 kata kunci untuk mencari beritanya di situs berita Indonesia. Yang pertama paling tepat, yang kedua lebih umum. Masing-masing PERSIS 2 kata umum (misalnya nama barang tanpa jenisnya), tanpa angka dan tanpa kata "naik" atau "turun". Balas HANYA array JSON, contoh ["harga telur","harga sembako"].`, null, sinyal, larik, 5000)).teks).map(String).slice(0, 2);
-    if (!k.length) return [];
-    const alamat = k.map(q => encodeURIComponent(q).replace(/%20/g, '+')).flatMap(q => [`https://www.detik.com/search/searchall?query=${q}&sortby=time`, `https://www.antaranews.com/search?q=${q}`]);
-    const hari = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-    const tanya = async al => larik((await gemini(RINGAN, `Hari ini ${hari}. Buka halaman hasil pencarian berita ini:\n${al.join('\n')}\nPilih maksimal 3 berita dari 30 hari terakhir yang paling nyambung dengan info pemilik warung ini: """${info}""". Tidak harus persis, yang sekategori (barang, harga, warung, daya beli) boleh. Jangan berita luar negeri, resep, atau gosip. Hanya yang benar-benar tertulis di halaman itu. Balas HANYA array JSON, kosong kalau tidak ada: [{"judul":"","media":"","tanggal":"tanggal lengkap","url":"alamat lengkap artikelnya","ringkas":"isi cuplikannya"}]`, [{ url_context: {} }], sinyal, larik)).teks);
-    let L = await tanya(alamat.slice(0, 2)); if (!L.length && alamat.length > 2) L = await tanya(alamat.slice(2));
-    return L.filter(x => { try { const u = new URL(x.url); return u.protocol === 'https:' && /(^|\.)(detik\.com|antaranews\.com)$/.test(u.hostname) && !/\/search/.test(u.pathname); } catch (e) { return false; } }).slice(0, 3)
-      .map(x => ({ url: x.url, judul: String(x.judul || '').slice(0, 160), media: String(x.media || '').slice(0, 40), tanggal: String(x.tanggal || '').slice(0, 40), ringkas: String(x.ringkas || '').slice(0, 300) }));
-  } catch (e) { if (sinyal.aborted || e.code === 'kunci') throw e; return []; } /* gagal cari berita: script tetap ditulis */
-}
-
 /* ---------- halaman bikin konten ---------- */
 let N = null, jalan = null;
 const V = () => N.versi[N.cur];
@@ -211,9 +167,9 @@ async function buat(mode, ubah, ide) {
   const info = (ide ? ide.info : mode === 'baru' ? $('info').value : N.info).trim(); if (kata(info) < 2) { $('info').focus(); return kStatus('Tulis dulu infonya, satu kalimat juga cukup.', true); }
   if (!window.claude && !vm.gKey()) return kunciUI(true);
   const target = mode === 'baru' ? null : N, sd = target ? target.sudut : ide ? ide.sudut : 'auto'; const ctl = jalan = new AbortController(); const t0 = Date.now();
-  const teks = () => kStatus(`Lagi cari berita terbaru dan nulis scriptnya... ${Math.round((Date.now() - t0) / 1000)} detik`); teks(); const iv = setInterval(teks, 1000); sibuk(true);
+  const teks = () => kStatus(`Lagi nulis scriptnya... ${Math.round((Date.now() - t0) / 1000)} detik`); teks(); const iv = setInterval(teks, 1000); sibuk(true);
   try {
-    const v = await tulis(perintah(info, sd, target ? target.versi : [], ubah), ctl.signal, info);
+    const v = await tulis(perintah(info, sd, target ? target.versi : [], ubah), ctl.signal);
     if (target) { target.versi.push(v); target.cur = target.versi.length - 1; target.at = Date.now(); target.audio = target.pot = null; await simpan(target); if (N === target) tampil(target); }
     else { if (!ide) $('info').value = ''; const n = { id: 'n' + Date.now(), at: Date.now(), info, sudut: sd, cur: 0, audio: null, versi: [v] }; await simpan(n); tampil(n); document.dispatchEvent(new CustomEvent('naskah', { detail: n.id })); }
     jalan = null; kStatus(simpanGagal ? 'Script jadi, tapi browser ini tidak mengizinkan penyimpanan. Salin dulu sebelum ditutup.' : 'Scriptnya siap, udah tersimpan.'); window.scrollTo(0, 0);
@@ -231,7 +187,7 @@ function sibuk(on) { $('btnBatal').hidden = !on; document.querySelectorAll('.ai,
 $('btnBuat').onclick = () => buat('baru'); $('btnBatal').onclick = () => jalan && jalan.abort();
 
 const TAG = (i, n) => i === 0 ? 'Hook' : i === n - 1 ? 'Penutup' : '';
-function lama() { const w = V().baris.reduce((a, b) => a + kata(b.teks), 0), d = Math.round(w / KATA_PER_DETIK); return `${w} kata, sekitar ${mnt(d)}` + (d > 68 ? '. Kepanjangan, coba potong sedikit.' : ''); }
+function lama() { const w = V().baris.reduce((a, b) => a + kata(b.teks), 0), d = Math.round(w / KATA_PER_DETIK); return `${w} kata, sekitar ${mnt(d)}` + (d > 45 ? '. Kepanjangan, coba potong sedikit.' : ''); }
 function tampil(n) {
   N = n; const v = V(), nb = v.baris.length; $('hasil').hidden = false; $('vBuat').hidden = true;
   $('hasil').innerHTML = `
@@ -251,11 +207,7 @@ function tampil(n) {
     <ul class="shots">${v.footage.map((f, i) => f.jenis === 'foto' ? '' : `<li><label><input type="checkbox" data-s="${i}" ${f.ok ? 'checked' : ''}><span><b>${esc(f.shot)}</b><small>${esc(f.tips)}</small></span><em>${f.detik} dtk</em></label></li>`).join('')}</ul>
     <p class="muted">Rekam tegak, jangan digoyang, lebihkan 2 detik tiap video. Semuanya cukup di warung.</p>
     ${v.footage.some(f => f.jenis === 'foto') ? `<b class="lb">Gak usah direkam, pakai foto dari internet</b><ul class="src">${v.footage.filter(f => f.jenis === 'foto').map(f => `<li>${esc(f.shot)}</li>`).join('')}</ul>` : ''}</article>
-  <details class="card"><summary>Berita yang dipakai</summary>
-    ${v.berita ? `<p>${esc(v.berita)}</p>` : ''}${v.sumber && v.sumber.length ? `<ul class="src">${v.sumber.slice(0, 6).map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.judul)}</a></li>`).join('')}</ul>` : v.berita ? '<p class="err">Tidak ada sumber berita yang tercatat. Cek dulu angka di script sebelum diupload.</p>' : '<p class="muted">Script ini gak pakai berita.</p>'}
-    <div id="saran"></div></details>
   <details class="card"><summary>Caption dan salin script</summary><textarea id="cap" rows="7" aria-label="Caption">${esc(v.caption + (v.hashtag.length ? '\n\n' + v.hashtag.join(' ') : ''))}</textarea><div class="row"><button data-a="salincap">Salin caption</button><button data-a="salin">Salin script</button></div></details>`;
-  if (v.saran) { const f = document.createElement('iframe'); f.sandbox = 'allow-popups allow-popups-to-escape-sandbox'; f.title = 'Saran pencarian Google'; f.srcdoc = v.saran; $('saran').append(f); }
   document.querySelectorAll('.naskah textarea').forEach(tinggi); daftar();
 }
 /* satu layar satu urusan: pilih ide, atau kerjakan satu script */
@@ -389,5 +341,5 @@ function rute() {
 addEventListener('hashchange', rute);
 kunciUI(); rute();
 const siap = muat().then(() => { if (!vm.store.get('warung_tanpa_contoh') && !mem.has(SAMPEL.id)) mem.set(SAMPEL.id, SAMPEL); daftar(); });
-window.__kt = { siap, suaraMasuk, pilihScript, rekamTerakhir() { const n = N || semua().find(x => !contoh(x)) || semua()[0]; if (n) { tampil(n); bukaRekam(n); } else bukaRekam(null); }, bukaRekam, semua, contoh, form, get dipilih() { return dipilih; }, cariBerita, mem, tampil, pilih, buat, perintah, baca, get N() { return N; } };
+window.__kt = { siap, suaraMasuk, pilihScript, rekamTerakhir() { const n = N || semua().find(x => !contoh(x)) || semua()[0]; if (n) { tampil(n); bukaRekam(n); } else bukaRekam(null); }, bukaRekam, semua, contoh, form, get dipilih() { return dipilih; }, mem, tampil, pilih, buat, perintah, baca, get N() { return N; } };
 }

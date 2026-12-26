@@ -1,5 +1,5 @@
 /* Supaya bisa dipasang sebagai aplikasi: menerima file dari aplikasi lain dan tetap terbuka saat sinyal jelek. */
-const SIMPAN = 'warung-4', KIRIMAN = 'warung-kiriman';
+const SIMPAN = 'warung-5', KIRIMAN = 'warung-kiriman';
 const INTI = ['./', 'index.html', 'konten.js', 'konten.css', 'potong.js', 'misi-data.js', 'misi.js', 'home.jpg', 'foto/ikon/pesawat.webp', 'foto/whoosh.jpg', 'foto/ikon/ikan.webp', 'manifest.webmanifest', 'sfx/sfx.json', 'ikon/192.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(SIMPAN).then(c => c.addAll(INTI))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(L => Promise.all(L.filter(k => k.startsWith('warung-') && k !== SIMPAN && k !== KIRIMAN).map(k => caches.delete(k)))).then(() => self.clients.claim())));
