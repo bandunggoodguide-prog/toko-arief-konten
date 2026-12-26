@@ -100,7 +100,7 @@ CONTOH RASA (tiru cara ngomongnya, jangan salin isinya):
 ${SAMPEL.versi[0].baris.map(b => b.teks).join('\n')}
 
 KEJUJURAN
-Info pengguna adalah pengalaman di warungnya, jangan dibilang berlaku di seluruh Indonesia. Angka lain hanya dari berita yang kamu temukan. Hitungan contoh diawali "misal". Jangan mengarang testimoni, kutipan, atau janji penghasilan. Jangan memihak partai atau tokoh politik, dan jangan pakai musibah sebagai hook. Kalau tidak menemukan berita yang cocok, tulis scriptnya tanpa berita dan isi "berita" dengan string kosong.
+Info pengguna adalah pengalaman di warungnya, jangan dibilang berlaku di seluruh Indonesia. Angka lain hanya dari berita yang kamu temukan. Hitungan contoh diawali "misal". Kejadian warung yang tidak ditulis pengguna harus yang umum terjadi, dan masuk ke "cek" supaya pengguna menggantinya kalau tidak benar. Jangan mengarang testimoni, kutipan, atau janji penghasilan. Jangan memihak partai atau tokoh politik, dan jangan pakai musibah sebagai hook. Kalau tidak menemukan berita yang cocok, tulis scriptnya tanpa berita dan isi "berita" dengan string kosong.
 ${hookLama.length ? `\nHOOK YANG SUDAH PERNAH DIPAKAI, jangan diulang atau dibuat mirip:\n${hookLama.map(h => '- ' + h).join('\n')}\n` : ''}
 GAMBAR: 5-7 buah, tiap baris script harus kebagian.
 - "rekam": video pendek pakai HP. SEMUA harus bisa diambil di dalam warung sendiri, dengan barang dan orang yang memang ada di situ (rak, stok, meja kasir, nota, kalkulator, timbangan, buku utang, etalase, tangan, pemilik warung). Jangan pernah menyuruh pergi ke pasar, pabrik, toko lain, atau tukang jualan lain.
@@ -108,7 +108,7 @@ GAMBAR: 5-7 buah, tiap baris script harus kebagian.
 "detik" kira-kira sepanjang barisnya dibaca.
 
 Balas HANYA satu objek JSON, tanpa penjelasan dan tanpa penanda sitasi:
-{"judul":"maksimal 7 kata","hookLayar":"tulisan besar di awal video, maksimal 7 kata","emosi":"emosi yang dimainkan, satu kalimat pendek","baris":[{"teks":"..."}],"berita":"berita yang dipakai, satu kalimat, dengan media dan tanggalnya","caption":"3 paragraf pendek, diakhiri pertanyaan","hashtag":["#..."],"footage":[{"jenis":"rekam atau foto","cari":"kata pencarian, hanya untuk foto","shot":"isi gambarnya, maksimal 7 kata","detik":6,"baris":[1],"tips":"cara ngambil gambarnya, satu kalimat"}],"cek":["hal yang perlu dicek pengguna sebelum upload"]}`;
+{"judul":"maksimal 7 kata","hookLayar":"tulisan besar di awal video, maksimal 7 kata","emosi":"emosi yang dimainkan, satu kalimat pendek","baris":[{"teks":"..."}],"berita":"berita yang dipakai, satu kalimat, dengan media dan tanggalnya","caption":"3 paragraf pendek, diakhiri pertanyaan","hashtag":["#..."],"footage":[{"jenis":"rekam atau foto","cari":"kata pencarian, hanya untuk foto","shot":"isi gambarnya, maksimal 7 kata","detik":6,"baris":[1],"tips":"cara ngambil gambarnya, satu kalimat"}],"cek":["maksimal 3, hanya angka, berita, atau kejadian di script yang harus dipastikan benar oleh pengguna"]}`;
 }
 /* jaga-jaga kalau AI tetap mengawali kalimat dengan "Jadi" */
 const tanpaJadi = t => t.replace(/(^|[.!?]\s+)Jadi(?:\s+(?:gini|begini)[.,:]?|,)?\s+(\S)/g, (m, a, b) => a + b.toUpperCase());
@@ -124,22 +124,67 @@ function baca(txt) {
   };
 }
 const https = u => /^https?:\/\//.test(u || '');
-async function tulis(p, sinyal) {
+async function tulis(p, sinyal, info) {
   await siapAI;
   if (window.claude) {
     if (!sample) throw { code: 'not_granted' };
     const r = await sample(p, { cache: false, signal: sinyal, ...(bisaCari ? { webSearch: true } : {}) });
     const v = baca(r.text); v.sumber = (r.sources || []).filter(s => https(s.url)).map(s => ({ judul: s.title || s.url, url: s.url })); return v;
   }
-  let akhir = 0; const body = JSON.stringify({ contents: [{ parts: [{ text: p }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 1 } });
-  for (const m of ['gemini-flash-latest', 'gemini-3.8-flash', 'gemini-2.5-flash']) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', signal: sinyal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': vm.gKey() }, body });
-    if (!r.ok) { akhir = r.status; if ([400, 401, 403].includes(r.status)) break; continue; }
-    const c = (await r.json()).candidates?.[0] || {}, g = c.groundingMetadata || {}; let v;
-    try { v = baca((c.content?.parts || []).filter(x => !x.thought).map(x => x.text || '').join('')); } catch (e) { akhir = 'format'; continue; }
-    v.sumber = (g.groundingChunks || []).map(x => x.web).filter(w => w && https(w.uri)).map(w => ({ judul: w.title || w.uri, url: w.uri })); v.saran = g.searchEntryPoint?.renderedContent || ''; return v;
+  /* Pencarian Google di Gemini hanya untuk akun Google AI berbayar. Kode gratis membaca halaman pencarian media lewat url_context. */
+  if (googleCari) {
+    try {
+      const { teks, c } = await gemini(TULIS.slice(0, 2), p, [{ google_search: {} }], sinyal, baca, 40000), g = c.groundingMetadata || {}, v = baca(teks);
+      v.sumber = (g.groundingChunks || []).map(x => x.web).filter(w => w && https(w.uri)).map(w => ({ judul: w.title || w.uri, url: w.uri })); v.saran = g.searchEntryPoint?.renderedContent || ''; return v;
+    } catch (e) { if (sinyal.aborted || [400, 401, 403].includes(e.code)) throw e; if (e.code === 429) googleCari = false; }
   }
-  throw { code: akhir };
+  const berita = await cariBerita(info, sinyal);
+  const { teks, c } = await gemini(TULIS, p + (berita.length ? `
+
+BERITA YANG SUDAH DICARIKAN (ganti langkah 1, jangan pakai berita lain). Buka alamatnya untuk mengambil angka dan tempatnya:
+${berita.map((x, i) => `${i + 1}. ${x.judul} (${x.media}, ${x.tanggal}). ${x.ringkas} ${x.url}`).join('\n')}
+Pakai 1-2 yang nyambung. Kalau barangnya beda dengan info pengguna (misalnya tapioka, bukan terigu), sebut apa adanya. Kalau tidak ada yang nyambung, tulis tanpa berita.` : `
+
+Tidak ada berita yang ditemukan. Lewati langkah 1, jangan menyebut berita atau angka dari luar info pengguna, dan isi "berita" dengan string kosong. Baris 3-4 diisi kejadian sehari-hari di warung.`), berita.length ? [{ url_context: {} }] : null, sinyal, baca);
+  const v = baca(teks), buka = (c.urlContextMetadata?.urlMetadata || []).filter(u => /SUCCESS/.test(u.urlRetrievalStatus)).map(u => u.retrievedUrl);
+  const kena = berita.filter(x => buka.includes(x.url)); v.sumber = v.berita ? (kena.length ? kena : berita).map(x => ({ judul: `${x.media}, ${x.tanggal}: ${x.judul}`, url: x.url })) : []; return v;
+}
+const TULIS = ['gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite'], RINGAN = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite'];
+let googleCari = true;
+async function sekali(m, body, sinyal, cek) {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', signal: sinyal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': vm.gKey() }, body });
+  if (!r.ok) throw { code: r.status };
+  const c = (await r.json()).candidates?.[0] || {}, teks = (c.content?.parts || []).filter(x => !x.thought).map(x => x.text || '').join('');
+  try { if (!teks) throw 0; if (cek) cek(teks); } catch (e) { throw { code: 'format' }; }
+  return { teks, c };
+}
+/* Server Gemini sering penuh. Kalau satu model gagal atau lebih lama dari `sabar`, model berikutnya ikut dicoba. Jawaban pertama yang benar dipakai. */
+function gemini(model, p, tools, sinyal, cek, sabar = 20000) {
+  const body = JSON.stringify({ contents: [{ parts: [{ text: p }] }], ...(tools ? { tools } : {}), generationConfig: { temperature: 1, thinkingConfig: { thinkingLevel: 'low' } } });
+  return new Promise((ok, gagal) => {
+    const ctl = new AbortController(); let i = 0, aktif = 0, jam = 0, akhir = 0, beres = false;
+    const selesai = (f, x) => { if (beres) return; beres = true; clearTimeout(jam); clearTimeout(batas); sinyal.removeEventListener('abort', batal); f(x); ctl.abort(); };
+    const batal = () => selesai(gagal, new DOMException('batal', 'AbortError')), batas = setTimeout(() => selesai(gagal, { code: akhir || 503 }), 90000);
+    const lanjut = () => {
+      clearTimeout(jam); if (beres) return; if (i >= model.length) { if (!aktif) selesai(gagal, { code: akhir }); return; }
+      aktif++; jam = setTimeout(lanjut, sabar);
+      sekali(model[i++], body, ctl.signal, cek).then(x => selesai(ok, x), e => { aktif--; akhir = e.code || 'jaringan'; if ([400, 401, 403].includes(akhir)) selesai(gagal, { code: akhir }); else lanjut(); });
+    };
+    if (sinyal.aborted) return batal(); sinyal.addEventListener('abort', batal); lanjut();
+  });
+}
+const larik = t => { const a = t.indexOf('['), b = t.lastIndexOf(']'); const j = a < 0 || b < a ? [] : JSON.parse(t.slice(a, b + 1)); return Array.isArray(j) ? j : []; };
+async function cariBerita(info, sinyal) {
+  try {
+    const k = larik((await gemini(RINGAN, `Pemilik warung menulis info ini: """${info}"""\nBuat 2 kata kunci untuk mencari beritanya di situs berita Indonesia. Yang pertama paling tepat, yang kedua lebih umum. Masing-masing PERSIS 2 kata umum (misalnya nama barang tanpa jenisnya), tanpa angka dan tanpa kata "naik" atau "turun". Balas HANYA array JSON, contoh ["harga telur","harga sembako"].`, null, sinyal, larik, 5000)).teks).map(String).slice(0, 2);
+    if (!k.length) return [];
+    const alamat = k.map(q => encodeURIComponent(q).replace(/%20/g, '+')).flatMap(q => [`https://www.detik.com/search/searchall?query=${q}&sortby=time`, `https://www.antaranews.com/search?q=${q}`]);
+    const hari = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    const tanya = async al => larik((await gemini(RINGAN, `Hari ini ${hari}. Buka halaman hasil pencarian berita ini:\n${al.join('\n')}\nPilih maksimal 3 berita dari 30 hari terakhir yang paling nyambung dengan info pemilik warung ini: """${info}""". Tidak harus persis, yang sekategori (barang, harga, warung, daya beli) boleh. Jangan berita luar negeri, resep, atau gosip. Hanya yang benar-benar tertulis di halaman itu. Balas HANYA array JSON, kosong kalau tidak ada: [{"judul":"","media":"","tanggal":"tanggal lengkap","url":"alamat lengkap artikelnya","ringkas":"isi cuplikannya"}]`, [{ url_context: {} }], sinyal, larik)).teks);
+    let L = await tanya(alamat.slice(0, 2)); if (!L.length && alamat.length > 2) L = await tanya(alamat.slice(2));
+    return L.filter(x => { try { const u = new URL(x.url); return u.protocol === 'https:' && /(^|\.)(detik\.com|antaranews\.com)$/.test(u.hostname) && !/\/search/.test(u.pathname); } catch (e) { return false; } }).slice(0, 3)
+      .map(x => ({ url: x.url, judul: String(x.judul || '').slice(0, 160), media: String(x.media || '').slice(0, 40), tanggal: String(x.tanggal || '').slice(0, 40), ringkas: String(x.ringkas || '').slice(0, 300) }));
+  } catch (e) { if (sinyal.aborted || [400, 401, 403].includes(e.code)) throw e; return []; } /* gagal cari berita: script tetap ditulis */
 }
 
 /* ---------- halaman bikin konten ---------- */
@@ -160,7 +205,7 @@ async function buat(mode, ubah) {
   const target = mode === 'baru' ? null : N, sd = target ? target.sudut : sudut; const ctl = jalan = new AbortController(); const t0 = Date.now();
   const teks = () => kStatus(`Lagi cari berita terbaru dan nulis scriptnya... ${Math.round((Date.now() - t0) / 1000)} detik`); teks(); const iv = setInterval(teks, 1000); sibuk(true);
   try {
-    const v = await tulis(perintah(info, sd, target ? target.versi : [], ubah), ctl.signal);
+    const v = await tulis(perintah(info, sd, target ? target.versi : [], ubah), ctl.signal, info);
     if (target) { target.versi.push(v); target.cur = target.versi.length - 1; target.at = Date.now(); target.audio = null; await simpan(target); if (N === target) tampil(target); }
     else { const n = { id: 'n' + Date.now(), at: Date.now(), info, sudut: sd, cur: 0, audio: null, versi: [v] }; await simpan(n); tampil(n); }
     kStatus(simpanGagal ? 'Script jadi, tapi browser ini tidak mengizinkan penyimpanan. Salin dulu sebelum ditutup.' : 'Script jadi dan sudah tersimpan.'); $('hasil').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -168,7 +213,8 @@ async function buat(mode, ubah) {
     const c = e && (e.code || e.message);
     if (ctl.signal.aborted) kStatus('Dibatalkan.');
     else if ([400, 401, 403].includes(c)) { vm.store.set(vm.KEY.g, ''); $('gkey').value = ''; kunciUI(); kStatus('Kode Gemini-nya belum bisa dipakai. Tempel kode yang lain, ya.', true); }
-    else if (c === 429 || c === 'rate_limited') kStatus('Jatahnya lagi habis. Tunggu sebentar, lalu coba lagi.', true);
+    else if (c === 503) kStatus('Server Gemini lagi penuh. Tunggu sebentar, lalu klik lagi.', true);
+    else if (c === 429 || c === 'rate_limited') kStatus('Jatah gratis Gemini lagi habis. Coba lagi sebentar lagi, atau besok.', true);
     else if (c === 'not_granted') kStatus('Izin menulis dengan Claude belum diberikan. Muat ulang halaman, lalu izinkan.', true);
     else kStatus('Scriptnya belum berhasil dibuat. Klik sekali lagi, ya.', true);
   } finally { clearInterval(iv); jalan = null; sibuk(false); }
@@ -308,5 +354,5 @@ function rute() {
 addEventListener('hashchange', rute);
 gambarSudut(); kunciUI(); rute();
 muat().then(() => { if (!vm.store.get('warung_tanpa_contoh') && !mem.has(SAMPEL.id)) mem.set(SAMPEL.id, SAMPEL); const L = semua(); daftar(); if (L.length && !N) tampil(L[0]); });
-window.__kt = { mem, tampil, pilih, buat, perintah, baca, get N() { return N; } };
+window.__kt = { cariBerita, mem, tampil, pilih, buat, perintah, baca, get N() { return N; } };
 }

@@ -167,7 +167,7 @@ button.link{min-height:0;padding:0 4px;border:0;background:none;color:var(--or);
 </head>
 <body>
 <div id="vHome" class="toko">
-  <div class="gambar"><div class="art"><img src="home.jpg" alt="Kartun Pak Arief di balik meja Toko Arief Sembako, Mekarsari"><h1>Bikin Konten Warung</h1></div></div>
+  <div class="gambar"><div class="art"><img src="home.jpg" alt="Kartun Pak Arief ngonten di Toko Arief Sembako, Mekarsari. Papan: Tips &amp; Trik Cuan Ngonten Sembako!"><h1>Bikin Konten Warung</h1></div></div>
   <nav class="papan" aria-label="Pilih"><p id="hiName"></p>
     <a href="#konten" class="p1"><b>Bikin konten</b><span>Tulis info singkat, langsung ada scriptnya</span></a>
     <a href="#edit" class="p2"><b>Edit video</b><span>Masukkan suara dan video, tinggal simpan</span></a>
@@ -1284,7 +1284,7 @@ async function geminiOps(note, key) {
   const caps = S.plan.caps.filter(c => c.text).map(c => ({ t: +c.s.toFixed(1), teks: c.text }));
   const prompt = `Kamu asisten editor video ${B.nama}. Ini catatan revisi dari editor (bahasa Indonesia santai): """${note}"""\nDurasi video ${S.plan.dur.toFixed(1)} detik. Efek suara di video (waktu detik, jenis, nama): ${JSON.stringify(L)}\nSubtitle: ${JSON.stringify(caps)}\nLagu sekarang: ${(curTrack() || {}).n || 'tanpa musik'} (mode ${S.music.mode}).\nUbah catatan itu jadi daftar perintah. Jenis perintah: ${FIXOPS}. kind salah satu: "transisi","pop","judul","penutup","semua". at = detik (angka) atau null kalau tidak disebut. factor: 0.5 untuk lebih pelan, 1.6 untuk lebih keras. by: detik geser subtitle (negatif = muncul lebih cepat, untuk subtitle yang telat). Kalau editor bilang suaranya berulang/sama/kurang cocok, pakai fx_replace. Balas HANYA JSON array perintah, contoh [{"op":"fx_remove","at":12.5,"kind":"pop"}].`;
   const body = JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } });
-  for (const m of ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash']) {
+  for (const m of ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-flash-latest']) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
     if (r.ok) { const d = await r.json(); let txt = d.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '[]'; txt = txt.replace(/^```(json)?|```$/g, '').trim(); const a = JSON.parse(txt); return Array.isArray(a) ? a : (a.ops || []); }
     if (r.status === 400 || r.status === 403) break;
@@ -1383,7 +1383,7 @@ async function transcribe() {
     const prompt = `Ini rekaman voice over berbahasa Indonesia (boleh campur Sunda/Inggris), panjangnya ${S.voBuf.duration.toFixed(1)} detik. Tulis transkrip PERSIS kata per kata seperti diucapkan, ejaan baku untuk nama tempat${B.contohEjaan ? ` dan istilah khusus (contoh: ${B.contohEjaan})` : ''}. Pecah menjadi frasa pendek 2-7 kata yang mengikuti jeda napas pembicara. Untuk setiap frasa beri waktu mulai dan selesai dalam detik (dua angka desimal) tepat saat kata pertama mulai diucapkan dan kata terakhir selesai. Balas HANYA JSON array: [{"start":0.00,"end":0.00,"text":"..."}].`;
     const body = JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: S.vo.type || 'audio/mpeg', data: b64 } }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } });
     let data = null, lastErr = '';
-    for (const m of ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash']) {
+    for (const m of ['gemini-3.5-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']) {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
       if (r.ok) { data = await r.json(); break; } lastErr = r.status; if (r.status === 400 || r.status === 403) break;
     }
