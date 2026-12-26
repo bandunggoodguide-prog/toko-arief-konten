@@ -180,36 +180,30 @@ if (!window.claude && !window.IPHONE) { const l = document.createElement('link')
   <div class="gambar"><div class="art"><img src="home.jpg" alt="Kartun Pak Arief ngonten di Toko Arief Sembako, Mekarsari. Papan: Tips &amp; Trik Cuan Ngonten Sembako!"><h1>Bikin Konten Warung</h1></div></div>
   <nav class="papan" aria-label="Pilih"><p id="hiName"></p>
     <div id="homeGame"></div>
-    <div class="p4"><a href="#peta">Peta misi</a><a href="#konten">Bikin bebas</a><a href="#edit">Edit video</a></div>
+    <div class="p4"><a href="#edit">Edit video</a><a href="#peta">Peta misi</a></div>
     <div id="pasang" class="pasang" hidden><button id="btnPasang"><img src="ikon/192.png" alt="" width="44" height="44"><span><b>Pasang di HP</b><small>Besok tinggal klik ikonnya</small></span></button><p id="pasangCara" role="status" hidden></p></div>
   </nav>
   <span id="blogo" hidden></span>
 </div>
-<div class="bar" id="bar0" hidden><a href="#" aria-label="Kembali ke halaman awal">‹ Awal</a><nav><a href="#misi">Misi</a><a href="#peta">Peta</a><a href="#konten">Script</a><a href="#edit">Edit</a></nav></div>
-<a id="pita" class="pita" href="#misi" hidden></a>
-<main class="wrap gm" id="vMisi" hidden></main>
+<div class="bar" id="bar0" hidden><a href="#" aria-label="Kembali ke halaman awal">‹ Awal</a><nav><a href="#konten">Script</a><a href="#edit">Edit</a></nav></div>
 <main class="wrap gm" id="vPeta" hidden></main>
 <main class="wrap gm" id="vTujuan" hidden></main>
 <main class="wrap gm" id="vHadiah" hidden></main>
 <main class="wrap" id="vKonten" hidden>
-  <h1 class="vt">Bikin konten</h1>
-  <div class="kk">
-    <section>
-      <div class="card">
-        <label for="info" class="big">Ada info apa hari ini?</label>
-        <textarea id="info" rows="3" placeholder="Misal: harga tepung naik jadi 20.000 per bungkus"></textarea>
-        <div class="chips" id="contohInfo"></div>
-        <b class="lb" id="lbSudut">Mau dibawa ke mana?</b>
-        <div class="chips" id="sudut" role="group" aria-labelledby="lbSudut"></div>
-        <div id="kunciRow" hidden><label for="kunci">Kode Gemini</label><input type="password" id="kunci" autocomplete="off" placeholder="Tempel kode di sini"><p class="muted">Ambil gratis di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Cukup sekali.</p></div>
-        <button class="primary big" id="btnBuat">Buat script</button>
-        <p id="kStatus" role="status"></p>
-      </div>
-      <div class="card" id="simpanCard"><h2>Script tersimpan</h2><div id="simpanList"></div></div>
-    </section>
-    <section id="hasil" hidden></section>
+  <div id="vBuat">
+    <h1 class="vt">Mau ngonten apa?</h1>
+    <div class="card usul" id="usul"></div>
+    <div class="card">
+      <label for="info" class="big">Atau tulis kejadian di warungmu</label>
+      <textarea id="info" rows="3" placeholder="Misal: harga tepung naik, tadi ada yang ngomel"></textarea>
+      <button class="big" id="btnBuat">Buat script</button>
+    </div>
+    <details class="card" id="simpanCard"><summary>Script tersimpan</summary><div id="simpanList"></div></details>
   </div>
+  <section id="hasil" hidden></section>
+  <div id="kunciRow" class="card" hidden><b id="kunciJudul">Penulis scriptnya belum tersambung</b><p>Buka sekali link lengkap dari BGG di HP ini. Sesudah itu gak perlu lagi.</p><details><summary>Aku punya kodenya</summary><input type="password" id="kunci" autocomplete="off" placeholder="Tempel kode Gemini" aria-label="Kode Gemini"></details></div>
 </main>
+<div id="kBar"><p id="kStatus" role="status"></p><button id="btnBatal" hidden>Batalkan</button></div>
 <div id="rekam" class="rekam" role="dialog" aria-modal="true" aria-label="Rekam suara" hidden>
   <div class="rAtas"><b id="rWaktu">0:00</b><span id="rPesan"></span><button id="rTutup">Tutup</button></div>
   <div class="rTeks" id="rTeks"></div>
@@ -470,7 +464,7 @@ function teksVo() {
   S.timed = null; const L = S.naskah && S.naskah.baris; $('script').value = L ? L.map(x => x.teks).join('\n') : '';
   keyUI(); if (!S.vo) return; if (S.pot) { rakit(); return; } if (bisaGemini() && (gKey() || !L)) { S.trP = transcribe(); return; }
   $('trInfo').textContent = L ? 'Teks video diambil dari script. Kalau ada yang beda waktu direkam, betulkan di "Ada typo di teks?".' : 'Pilih script dulu supaya teksnya muncul di video.';
-  potInfo(bisaGemini() ? 'Tempel kode Gemini di halaman Bikin konten, biar ucapan yang diulang dibuang otomatis.' : 'Di halaman ini ucapan yang diulang belum bisa dibuang otomatis. Pakai aplikasinya, ya.', true);
+  potInfo(bisaGemini() ? 'Ucapan yang diulang belum bisa dibuang otomatis. Buka sekali link lengkap dari BGG di HP ini, ya.' : 'Di halaman ini ucapan yang diulang belum bisa dibuang otomatis. Pakai aplikasinya, ya.', true);
 }
 function pakaiNaskah(v) { S.naskah = v || null; $('title').value = v ? v.hookLayar : ''; S.clips.forEach(c => { c.slot = null; }); S.photos = S.photos.filter(p => p.slot == null); gambarFoto(); teksVo(); footTip(); if (S.plan) replan(); }
 async function tambahKlip(files, slot) { let bad = 0; for (const f of files) { const c = await loadVideo(f); if (c) { c.slot = slot ?? null; S.clips.push(c); } else bad++; } thumbs($('tClip'), S.clips, changed); status(bad ? `${bad} video belum bisa dibuka di browser ini.` : `${S.clips.length} video sudah masuk.`, bad > 0); changed(); return bad; }
@@ -1151,7 +1145,7 @@ function applyName() { const n = callName(); $('hiName').textContent = n ? `Halo
   let n = '', sp = null; try { const q = new URLSearchParams(location.search); n = (q.get('nama') || '').trim(); if (q.has('sapa')) sp = q.get('sapa'); } catch (e) {}
   if (/^(edit|konten)$/i.test(store.get(KEY.n) || '')) store.set(KEY.n, ''); /* dulu nama halaman ikut terbaca sebagai nama orang */
   const m = n.match(/^(kang|teh|aa|a|mas|mbak)\s+(.+)$/i); if (m) { sp = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(); n = m[2]; }
-  try { const q = new URLSearchParams(location.search); const k = (q.get('k') || '').trim(); if (k) store.set(KEY.g, k); if (k && !window.IPHONE) { q.delete('k'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } } catch (e) {}
+  try { const q = new URLSearchParams(location.search); const k = (q.get('k') || '').trim(); if (k) store.set(KEY.g, k); /* alamatnya dibiarkan lengkap: kalau disalin atau dipindah ke browser lain, kodenya tetap ikut */ if (k && matchMedia('(display-mode: standalone)').matches && !window.IPHONE) { q.delete('k'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } } catch (e) {}
   if (n) { who.name = n.replace(/(^|\s)\p{Ll}/gu, c => c.toUpperCase()).slice(0, 30); who.sapa = sp ?? 'Kang'; store.set(KEY.n, who.name); store.set(KEY.s, who.sapa || '-'); }
   else { who.name = store.get(KEY.n); const s0 = store.get(KEY.s); who.sapa = s0 === '-' ? '' : (s0 || 'Kang'); }
   applyName();
@@ -1396,7 +1390,7 @@ setupDrop('dBgm', 'fBgm', async files => {
 
 /* ---------- Gemini ---------- */
 const gKey = () => ($('gkey').value.trim() || store.get(KEY.g));
-function keyUI() { const k = store.get(KEY.g); $('keyRow').hidden = !!window.claude || !!S.naskah || (!!k && !S.keyEdit); }
+function keyUI() { $('keyRow').hidden = !!window.claude || !S.keyEdit; }
 $('gkey').addEventListener('change', () => { const v = $('gkey').value.trim(); if (v) { store.set(KEY.g, v); S.keyEdit = false; keyUI(); document.dispatchEvent(new Event('kunci')); if (S.vo && !S.timed) S.trP = transcribe(); } });
 /* rekaman -> potongan per jeda -> teks -> buang yang diulang */
 function wav64(buf, s, e) {
@@ -1437,7 +1431,7 @@ async function periksaLagi(key, ke, naskah, terakhir) {
 async function transcribe(teliti) {
   teliti = teliti === true;
   if (!S.vo || !S.asli) return status('Masukkan rekaman suaramu dulu, ya.', true);
-  const key = gKey(); if (!key) { $('keyRow').hidden = false; $('trInfo').textContent = 'Biar teksnya muncul otomatis, tempel kode Gemini.'; return; }
+  const key = gKey(); if (!key) return potInfo('Teks otomatisnya belum tersambung. Buka sekali link lengkap dari BGG di HP ini, ya.', true);
   store.set(KEY.g, key); keyUI(); const ke = voKe, { buf, an } = S.asli, naskah = S.naskah, seg = POTONG.bagi(an, an.db);
   if (an.s1 - an.s0 > 240) { S.trP = null; return potInfo('Rekamannya lebih dari 4 menit. Potong dulu, ya.', true); }
   $('btnTr').hidden = true; $('trInfo').textContent = ''; potInfo('Lagi mendengarkan rekamanmu dan mencari yang diulang...');

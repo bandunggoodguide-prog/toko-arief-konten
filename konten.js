@@ -8,18 +8,17 @@ const kata = t => String(t).split(/\s+/).filter(Boolean).length;
 const KATA_PER_DETIK = 2.5; /* 150 kata = 1 menit, patokan script BGG */
 
 const SUDUT = {
-  auto: ['Pilihkan', 'pilih sendiri sudut yang paling mungkin bikin pemilik warung berhenti scroll'],
+  auto: ['Pilihkan', 'pilih sendiri. Dalam hati, bayangkan info ini dibawa lima cara: bedah harga, tips, curhat, bikin ketawa, pro kontra. Nilai masing-masing dari empat hal: bikin berhenti scroll, ditonton sampai habis, memancing komentar, dan pengen dikirim ke teman sesama warung. Tulis HANYA yang nilainya paling tinggi, dan jangan sebut penilaiannya'],
   harga: ['Bedah harga', 'bedah harga: hitung modal, harga jual, dan untung tipisnya dengan angka yang gampang dibayangin'],
   tips: ['Tips jualan', 'tips praktis yang bisa langsung dicoba besok pagi di warung, maksimal dua tips'],
   curhat: ['Curhat warung', 'curhat yang jujur tentang capeknya jaga warung, bikin penonton merasa akhirnya ada yang ngerti'],
   lucu: ['Bikin ketawa', 'kejadian lucu di warung yang bikin penonton nandain temannya: ada percakapan, ada kelakuan pembeli yang semua orang warung kenal, dan ujungnya gak ketebak'],
   debat: ['Pro kontra', 'dua pilihan yang sama-sama masuk akal dan sering diperdebatkan sesama pemilik warung'],
 };
-const CONTOH = ['Harga tepung naik jadi 20.000 per bungkus', 'Banyak yang ngutang, tanggal tua belum bayar', 'Minimarket baru buka di seberang warung'];
 
 /* contoh awal, supaya halaman tidak kosong. Beritanya asli dan sudah dicek 26 Desember 2026. */
 const SAMPEL = {
-  id: 'contoh2', at: 0, info: CONTOH[0], sudut: 'harga', cur: 0, audio: null, versi: [{
+  id: 'contoh2', at: 0, info: 'Harga tepung naik jadi 20.000 per bungkus', sudut: 'harga', cur: 0, audio: null, versi: [{
     judul: 'Tepung 20 ribu, warung yang diomelin', hookLayar: 'Tepung 20 ribu, warung yang diomelin', emosi: 'Kesal karena disalahkan, lalu lega karena ada jalan keluar',
     baris: [
       { teks: '"Bu, tepung kok dua puluh ribu? Kemarin masih murah!" Nah, omongan gini nih yang bikin kita ngelus dada.' },
@@ -62,7 +61,8 @@ const semua = () => [...mem.values()].sort((a, b) => b.at - a.at);
 /* ---------- mesin penulis: Claude kalau dibuka di Claude, Gemini kalau di browser biasa ---------- */
 let sample = null, bisaCari = false;
 const siapAI = (async () => { if (!window.claude) return; try { sample = await window.claude.use('sample'); if (sample) bisaCari = !!(await sample.limits()).webSearch; } catch (e) {} })();
-const kunciUI = () => { $('kunciRow').hidden = !!window.claude || !!vm.gKey(); };
+let kunciDitolak = false;
+const kunciUI = (minta = false) => { $('kunciJudul').textContent = kunciDitolak ? 'Kode Gemini-nya ditolak Google' : 'Penulis scriptnya belum tersambung'; $('kunciRow').hidden = !!window.claude || (!!vm.gKey() && !kunciDitolak) || (!minta && $('kunciRow').hidden); if (minta) $('kunciRow').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 
 function perintah(info, sudut, lama, ubah) {
   const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -146,7 +146,7 @@ async function tulis(p, sinyal, info) {
     try {
       const { teks, c } = await gemini(TULIS.slice(0, 2), p, [{ google_search: {} }], sinyal, baca, 40000), g = c.groundingMetadata || {}, v = baca(teks);
       v.sumber = (g.groundingChunks || []).map(x => x.web).filter(w => w && https(w.uri)).map(w => ({ judul: w.title || w.uri, url: w.uri })); v.saran = g.searchEntryPoint?.renderedContent || ''; return v;
-    } catch (e) { if (sinyal.aborted || [400, 401, 403].includes(e.code)) throw e; if (e.code === 429) googleCari = false; }
+    } catch (e) { if (sinyal.aborted || e.code === 'kunci') throw e; if (e.code === 429) googleCari = false; }
   }
   const berita = await cariBerita(info, sinyal);
   const { teks, c } = await gemini(TULIS, p + (berita.length ? `
@@ -163,7 +163,8 @@ const TULIS = ['gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-3.6-flas
 let googleCari = true;
 async function sekali(m, body, sinyal, cek) {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', signal: sinyal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': vm.gKey() }, body });
-  if (!r.ok) throw { code: r.status };
+  /* hanya penolakan kode yang menghentikan semuanya. 400 atau 403 karena hal lain: coba model berikutnya, kodenya tidak pernah dihapus */
+  if (!r.ok) throw { code: r.status === 401 || ([400, 403].includes(r.status) && /API[ _]?key|credential/i.test(await r.text().catch(() => ''))) ? 'kunci' : r.status };
   const c = (await r.json()).candidates?.[0] || {}, teks = (c.content?.parts || []).filter(x => !x.thought).map(x => x.text || '').join('');
   try { if (!teks) throw 0; if (cek) cek(teks); } catch (e) { throw { code: 'format' }; }
   return { teks, c };
@@ -178,7 +179,7 @@ function gemini(model, p, tools, sinyal, cek, sabar = 20000) {
     const lanjut = () => {
       clearTimeout(jam); if (beres) return; if (i >= model.length) { if (!aktif) selesai(gagal, { code: akhir }); return; }
       aktif++; jam = setTimeout(lanjut, sabar);
-      sekali(model[i++], body, ctl.signal, cek).then(x => selesai(ok, x), e => { aktif--; akhir = e.code || 'jaringan'; if ([400, 401, 403].includes(akhir)) selesai(gagal, { code: akhir }); else lanjut(); });
+      sekali(model[i++], body, ctl.signal, cek).then(x => selesai(ok, x), e => { aktif--; akhir = e.code || 'jaringan'; if (akhir === 'kunci') selesai(gagal, { code: akhir }); else lanjut(); });
     };
     if (sinyal.aborted) return batal(); sinyal.addEventListener('abort', batal); lanjut();
   });
@@ -194,72 +195,71 @@ async function cariBerita(info, sinyal) {
     let L = await tanya(alamat.slice(0, 2)); if (!L.length && alamat.length > 2) L = await tanya(alamat.slice(2));
     return L.filter(x => { try { const u = new URL(x.url); return u.protocol === 'https:' && /(^|\.)(detik\.com|antaranews\.com)$/.test(u.hostname) && !/\/search/.test(u.pathname); } catch (e) { return false; } }).slice(0, 3)
       .map(x => ({ url: x.url, judul: String(x.judul || '').slice(0, 160), media: String(x.media || '').slice(0, 40), tanggal: String(x.tanggal || '').slice(0, 40), ringkas: String(x.ringkas || '').slice(0, 300) }));
-  } catch (e) { if (sinyal.aborted || [400, 401, 403].includes(e.code)) throw e; return []; } /* gagal cari berita: script tetap ditulis */
+  } catch (e) { if (sinyal.aborted || e.code === 'kunci') throw e; return []; } /* gagal cari berita: script tetap ditulis */
 }
 
 /* ---------- halaman bikin konten ---------- */
-let N = null, sudut = 'auto', jalan = null;
+let N = null, jalan = null;
 const V = () => N.versi[N.cur];
-const kStatus = (t, err) => { $('kStatus').textContent = t; $('kStatus').className = err ? 'err' : ''; };
-$('contohInfo').innerHTML = CONTOH.map(c => `<button type="button">${esc(c)}</button>`).join('');
-$('contohInfo').onclick = e => { if (e.target.tagName === 'BUTTON') { $('info').value = e.target.textContent; $('info').focus(); } };
-function gambarSudut() { $('sudut').innerHTML = Object.entries(SUDUT).map(([k, v]) => `<button type="button" data-k="${k}" aria-pressed="${k === sudut}">${v[0]}</button>`).join(''); }
-$('sudut').onclick = e => { const b = e.target.closest('button'); if (b) { sudut = b.dataset.k; gambarSudut(); } };
-$('kunci').onchange = () => { const v = $('kunci').value.trim(); if (v) { vm.store.set(vm.KEY.g, v); $('gkey').value = v; $('kunci').value = ''; kunciUI(); kStatus('Kode tersimpan. Klik Buat script.'); } };
-document.addEventListener('kunci', kunciUI);
+let tStatus = 0;
+const kStatus = (t, err) => { clearTimeout(tStatus); $('kStatus').textContent = t; $('kStatus').className = err ? 'err' : ''; if (t && !jalan) tStatus = setTimeout(() => { $('kStatus').textContent = ''; }, err ? 9000 : 4000); };
+$('kunci').onchange = () => { const v = $('kunci').value.trim(); if (v) { vm.store.set(vm.KEY.g, v); $('gkey').value = v; $('kunci').value = ''; kunciDitolak = false; kunciUI(); kStatus('Tersambung. Klik Buat script.'); } };
+document.addEventListener('kunci', () => { kunciDitolak = false; kunciUI(); });
 
-async function buat(mode, ubah) {
-  if (jalan) { jalan.abort(); return; }
-  const info = (mode === 'baru' ? $('info').value : N.info).trim(); if (kata(info) < 2) { $('info').focus(); return kStatus('Tulis dulu infonya, satu kalimat juga cukup.', true); }
-  if (!window.claude && !vm.gKey()) { kunciUI(); $('kunci').focus(); return kStatus('Tempel kode Gemini dulu, ya.', true); }
-  const target = mode === 'baru' ? null : N, sd = target ? target.sudut : sudut; const ctl = jalan = new AbortController(); const t0 = Date.now();
+async function buat(mode, ubah, ide) {
+  if (jalan) return;
+  const info = (ide ? ide.info : mode === 'baru' ? $('info').value : N.info).trim(); if (kata(info) < 2) { $('info').focus(); return kStatus('Tulis dulu infonya, satu kalimat juga cukup.', true); }
+  if (!window.claude && !vm.gKey()) return kunciUI(true);
+  const target = mode === 'baru' ? null : N, sd = target ? target.sudut : ide ? ide.sudut : 'auto'; const ctl = jalan = new AbortController(); const t0 = Date.now();
   const teks = () => kStatus(`Lagi cari berita terbaru dan nulis scriptnya... ${Math.round((Date.now() - t0) / 1000)} detik`); teks(); const iv = setInterval(teks, 1000); sibuk(true);
   try {
     const v = await tulis(perintah(info, sd, target ? target.versi : [], ubah), ctl.signal, info);
     if (target) { target.versi.push(v); target.cur = target.versi.length - 1; target.at = Date.now(); target.audio = target.pot = null; await simpan(target); if (N === target) tampil(target); }
-    else { const n = { id: 'n' + Date.now(), at: Date.now(), info, sudut: sd, cur: 0, audio: null, versi: [v] }; await simpan(n); tampil(n); document.dispatchEvent(new CustomEvent('naskah', { detail: n.id })); }
-    kStatus(simpanGagal ? 'Script jadi, tapi browser ini tidak mengizinkan penyimpanan. Salin dulu sebelum ditutup.' : 'Script jadi dan sudah tersimpan.'); $('hasil').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else { if (!ide) $('info').value = ''; const n = { id: 'n' + Date.now(), at: Date.now(), info, sudut: sd, cur: 0, audio: null, versi: [v] }; await simpan(n); tampil(n); document.dispatchEvent(new CustomEvent('naskah', { detail: n.id })); }
+    jalan = null; kStatus(simpanGagal ? 'Script jadi, tapi browser ini tidak mengizinkan penyimpanan. Salin dulu sebelum ditutup.' : 'Scriptnya siap, udah tersimpan.'); window.scrollTo(0, 0);
   } catch (e) {
-    const c = e && (e.code || e.message);
+    const c = e && (e.code || e.message); jalan = null;
     if (ctl.signal.aborted) kStatus('Dibatalkan.');
-    else if ([400, 401, 403].includes(c)) { vm.store.set(vm.KEY.g, ''); $('gkey').value = ''; kunciUI(); kStatus('Kode Gemini-nya belum bisa dipakai. Tempel kode yang lain, ya.', true); }
+    else if (c === 'kunci') { kunciDitolak = true; kunciUI(true); kStatus('Kode Gemini-nya ditolak Google. Kabari BGG, ya.', true); }
     else if (c === 503) kStatus('Server Gemini lagi penuh. Tunggu sebentar, lalu klik lagi.', true);
     else if (c === 429 || c === 'rate_limited') kStatus('Jatah gratis Gemini lagi habis. Coba lagi sebentar lagi, atau besok.', true);
     else if (c === 'not_granted') kStatus('Izin menulis dengan Claude belum diberikan. Muat ulang halaman, lalu izinkan.', true);
     else kStatus('Scriptnya belum berhasil dibuat. Klik sekali lagi, ya.', true);
   } finally { clearInterval(iv); jalan = null; sibuk(false); }
 }
-function sibuk(on) { $('btnBuat').textContent = on ? 'Batalkan' : 'Buat script'; document.querySelectorAll('#hasil .ai').forEach(b => b.disabled = on); }
-$('btnBuat').onclick = () => buat('baru');
+function sibuk(on) { $('btnBatal').hidden = !on; document.querySelectorAll('.ai, #btnBuat').forEach(b => b.disabled = on); }
+$('btnBuat').onclick = () => buat('baru'); $('btnBatal').onclick = () => jalan && jalan.abort();
 
 const TAG = (i, n) => i === 0 ? 'Hook' : i === n - 1 ? 'Penutup' : '';
 function lama() { const w = V().baris.reduce((a, b) => a + kata(b.teks), 0), d = Math.round(w / KATA_PER_DETIK); return `${w} kata, sekitar ${mnt(d)}` + (d > 68 ? '. Kepanjangan, coba potong sedikit.' : ''); }
 function tampil(n) {
-  N = n; const v = V(), nb = v.baris.length; $('hasil').hidden = false;
+  N = n; const v = V(), nb = v.baris.length; $('hasil').hidden = false; $('vBuat').hidden = true;
   $('hasil').innerHTML = `
+  <button class="link kembali" data-a="baru">‹ Bikin yang lain</button>
   <article class="card naskah">
     ${contoh(n) ? '<p class="muted">Contoh hasil</p>' : ''}
     <h2>${esc(v.judul)}</h2>
-    ${v.emosi ? `<p class="muted">${esc(v.emosi)}</p>` : ''}
     <div class="ver" ${n.versi.length < 2 ? 'hidden' : ''}><button data-a="mundur" aria-label="Versi sebelumnya" ${n.cur ? '' : 'disabled'}>‹</button><span>Versi ${n.cur + 1} dari ${n.versi.length}</span><button data-a="maju" aria-label="Versi berikutnya" ${n.cur < n.versi.length - 1 ? '' : 'disabled'}>›</button></div>
     <label class="lb" for="hl">Tulisan di awal video</label><input type="text" id="hl" value="${esc(v.hookLayar)}">
     <ol class="baris">${v.baris.map((b, i) => `<li>${TAG(i, nb) ? `<b>${TAG(i, nb)}</b>` : ''}<textarea data-i="${i}" rows="2" aria-label="Baris ${i + 1}">${esc(b.teks)}</textarea></li>`).join('')}</ol>
     <p class="muted" id="lama">${lama()}</p>
-    <div class="row"><button class="primary" data-a="rekam">${n.audio ? 'Rekam ulang suara' : 'Rekam suara'}</button><button data-a="edit">Lanjut edit video</button><button data-a="salin">Salin script</button></div>
-    ${n.audio ? '<p class="ok">Suaranya sudah direkam.</p>' : ''}
+    ${v.cek.length ? `<div class="cek"><b>Cek dulu sebelum direkam</b><ul>${v.cek.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
+    ${n.audio ? '<p class="ok">Suaranya sudah direkam.</p><button class="primary big" data-a="edit">Lanjut edit video</button><button class="link" data-a="rekam">Rekam ulang</button>' : '<button class="primary big" data-a="rekam">Rekam suara</button><button class="link" data-a="edit">Lewati, langsung edit video</button>'}
     <div class="ulang"><input type="text" id="ubah" placeholder="Mau diubah apa? Misal: lebih lucu, hooknya lebih galak" aria-label="Mau diubah apa"><button class="ai" data-a="versi">Buat versi lain</button></div>
   </article>
   <article class="card"><h2>Yang perlu direkam</h2>
     <ul class="shots">${v.footage.map((f, i) => f.jenis === 'foto' ? '' : `<li><label><input type="checkbox" data-s="${i}" ${f.ok ? 'checked' : ''}><span><b>${esc(f.shot)}</b><small>${esc(f.tips)}</small></span><em>${f.detik} dtk</em></label></li>`).join('')}</ul>
     <p class="muted">Rekam tegak, jangan digoyang, lebihkan 2 detik tiap video. Semuanya cukup di warung.</p>
     ${v.footage.some(f => f.jenis === 'foto') ? `<b class="lb">Gak usah direkam, pakai foto dari internet</b><ul class="src">${v.footage.filter(f => f.jenis === 'foto').map(f => `<li>${esc(f.shot)}</li>`).join('')}</ul>` : ''}</article>
-  <article class="card"><h2>Berita yang dipakai</h2>
+  <details class="card"><summary>Berita yang dipakai</summary>
     ${v.berita ? `<p>${esc(v.berita)}</p>` : ''}${v.sumber && v.sumber.length ? `<ul class="src">${v.sumber.slice(0, 6).map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.judul)}</a></li>`).join('')}</ul>` : v.berita ? '<p class="err">Tidak ada sumber berita yang tercatat. Cek dulu angka di script sebelum diupload.</p>' : '<p class="muted">Script ini gak pakai berita.</p>'}
-    <div id="saran"></div>${v.cek.length ? `<b class="lb">Cek sebelum upload</b><ul class="src">${v.cek.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}</article>
-  <article class="card"><h2>Caption</h2><textarea id="cap" rows="7" aria-label="Caption">${esc(v.caption + (v.hashtag.length ? '\n\n' + v.hashtag.join(' ') : ''))}</textarea><div class="row"><button data-a="salincap">Salin caption</button></div></article>`;
+    <div id="saran"></div></details>
+  <details class="card"><summary>Caption dan salin script</summary><textarea id="cap" rows="7" aria-label="Caption">${esc(v.caption + (v.hashtag.length ? '\n\n' + v.hashtag.join(' ') : ''))}</textarea><div class="row"><button data-a="salincap">Salin caption</button><button data-a="salin">Salin script</button></div></details>`;
   if (v.saran) { const f = document.createElement('iframe'); f.sandbox = 'allow-popups allow-popups-to-escape-sandbox'; f.title = 'Saran pencarian Google'; f.srcdoc = v.saran; $('saran').append(f); }
   document.querySelectorAll('.naskah textarea').forEach(tinggi); daftar();
 }
+/* satu layar satu urusan: pilih ide, atau kerjakan satu script */
+function form() { N = null; $('hasil').hidden = true; $('vBuat').hidden = false; daftar(); }
 const tinggi = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
 let tSimpan = 0; const nanti = () => { const n = N; clearTimeout(tSimpan); tSimpan = setTimeout(() => simpan(n).then(daftar), 400); };
 $('hasil').addEventListener('input', e => {
@@ -268,7 +268,8 @@ $('hasil').addEventListener('input', e => {
 async function salin(teks, b) { const a = b.textContent; try { await navigator.clipboard.writeText(teks); b.textContent = 'Tersalin'; } catch (e) { b.textContent = 'Belum bisa disalin'; } setTimeout(() => { b.textContent = a; }, 1600); }
 $('hasil').addEventListener('click', e => {
   const b = e.target.closest('button[data-a]'); if (!b) return; const a = b.dataset.a, v = V();
-  if (a === 'mundur' || a === 'maju') { N.cur += a === 'maju' ? 1 : -1; N.audio = N.pot = null; simpan(N); tampil(N); }
+  if (a === 'baru') { form(); document.dispatchEvent(new Event('ideberikut')); window.scrollTo(0, 0); }
+  else if (a === 'mundur' || a === 'maju') { N.cur += a === 'maju' ? 1 : -1; N.audio = N.pot = null; simpan(N); tampil(N); }
   else if (a === 'rekam') bukaRekam(); else if (a === 'edit') { simpan(N).then(() => { dipilih = ''; location.hash = 'edit'; pilih(N.id); }); }
   else if (a === 'salin') salin(v.baris.map(x => x.teks).join('\n\n'), b); else if (a === 'salincap') salin($('cap').value, b);
   else if (a === 'versi') buat('versi', $('ubah').value.trim());
@@ -280,8 +281,8 @@ function daftar() {
 let yakin = '';
 $('simpanList').onclick = async e => {
   const d = e.target.closest('[data-del]'), b = e.target.closest('[data-id]');
-  if (d) { const id = d.dataset.del; if (yakin !== id) { yakin = id; d.textContent = 'Hapus?'; setTimeout(() => { yakin = ''; if (d.isConnected) d.textContent = '×'; }, 2500); return; } yakin = ''; if (id === SAMPEL.id) vm.store.set('warung_tanpa_contoh', '1'); await buang(id); if (dipilih === id) pilih(''); if (N && N.id === id) { N = null; $('hasil').hidden = true; } daftar(); }
-  else if (b) { tampil(mem.get(b.dataset.id)); $('hasil').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  if (d) { const id = d.dataset.del; if (yakin !== id) { yakin = id; d.textContent = 'Hapus?'; setTimeout(() => { yakin = ''; if (d.isConnected) d.textContent = '×'; }, 2500); return; } yakin = ''; if (id === SAMPEL.id) vm.store.set('warung_tanpa_contoh', '1'); await buang(id); if (dipilih === id) pilih(''); if (N && N.id === id) form(); daftar(); }
+  else if (b) { tampil(mem.get(b.dataset.id)); window.scrollTo(0, 0); }
 };
 
 /* ---------- rekam suara ---------- */
@@ -378,15 +379,15 @@ $('srcRows').addEventListener('change', () => slots());
 document.addEventListener('klip', slots);
 
 /* ---------- pindah halaman ---------- */
-const HALAMAN = { konten: 'vKonten', edit: 'vEdit', misi: 'vMisi', peta: 'vPeta', tujuan: 'vTujuan', hadiah: 'vHadiah' };
+const HALAMAN = { konten: 'vKonten', edit: 'vEdit', misi: 'vKonten', peta: 'vPeta', tujuan: 'vTujuan', hadiah: 'vHadiah' };
 function rute() {
   const h = location.hash.slice(1).split('-')[0], ini = HALAMAN[h] || 'vHome'; for (const v of ['vHome', ...Object.values(HALAMAN)]) $(v).hidden = v !== ini; $('bar0').hidden = ini === 'vHome';
   document.querySelector('meta[name=theme-color]').content = ini === 'vHome' ? '#3F2614' : '#FAF9F5';
-  $('bar0').querySelectorAll('nav a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + (h === 'tujuan' ? 'peta' : h === 'hadiah' ? 'misi' : h))); if (h !== 'edit') vm.stopSemua(); if (!['konten', 'edit', 'misi'].includes(h) && !$('rekam').hidden) tutupRekam();
+  $('bar0').querySelectorAll('nav a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + (h === 'misi' ? 'konten' : h))); if (h !== 'edit') vm.stopSemua(); if (!['konten', 'edit', 'misi'].includes(h) && !$('rekam').hidden) tutupRekam();
   document.dispatchEvent(new CustomEvent('rute', { detail: h })); window.scrollTo(0, 0); if (h === 'konten') document.querySelectorAll('.naskah textarea').forEach(tinggi);
 }
 addEventListener('hashchange', rute);
-gambarSudut(); kunciUI(); rute();
-const siap = muat().then(() => { if (!vm.store.get('warung_tanpa_contoh') && !mem.has(SAMPEL.id)) mem.set(SAMPEL.id, SAMPEL); const L = semua(); daftar(); if (L.length && !N) tampil(L[0]); });
-window.__kt = { siap, suaraMasuk, pilihScript, rekamTerakhir() { if (N) bukaRekam(N); }, bukaRekam, semua, contoh, pilihSudut(k) { sudut = SUDUT[k] ? k : 'auto'; gambarSudut(); }, get dipilih() { return dipilih; }, cariBerita, mem, tampil, pilih, buat, perintah, baca, get N() { return N; } };
+kunciUI(); rute();
+const siap = muat().then(() => { if (!vm.store.get('warung_tanpa_contoh') && !mem.has(SAMPEL.id)) mem.set(SAMPEL.id, SAMPEL); daftar(); });
+window.__kt = { siap, suaraMasuk, pilihScript, rekamTerakhir() { const n = N || semua().find(x => !contoh(x)) || semua()[0]; if (n) { tampil(n); bukaRekam(n); } else bukaRekam(null); }, bukaRekam, semua, contoh, form, get dipilih() { return dipilih; }, cariBerita, mem, tampil, pilih, buat, perintah, baca, get N() { return N; } };
 }
