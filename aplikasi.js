@@ -9,9 +9,11 @@ if (!window.claude) {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
   let tawar = null; const kartu = $('pasang');
   const cara = () => dalamChat ? `Buka dulu halaman ini di ${ios ? 'Safari' : 'Chrome'}: ketuk titik tiga, lalu "Buka di browser".` : ios ? 'Ketuk tombol Bagikan di bawah layar Safari, lalu pilih "Tambah ke Layar Utama".' : android ? 'Ketuk titik tiga di pojok kanan atas Chrome, lalu pilih "Instal aplikasi" atau "Tambahkan ke layar utama".' : 'Klik ikon pasang di ujung kanan kolom alamat Chrome.';
-  kartu.hidden = diApp;
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); tawar = e; $('pasangCara').hidden = true; });
-  addEventListener('appinstalled', () => { kartu.hidden = true; if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); });
+  /* sekali terpasang, tombolnya tidak muncul lagi. Kalau ikonnya dihapus, Chrome menawarkan pasang lagi dan tombolnya kembali. */
+  const PASANG = 'warung_terpasang', terpasang = () => { vm.store.set(PASANG, '1'); kartu.hidden = true; };
+  if (diApp || q.has('app')) terpasang(); else kartu.hidden = !!vm.store.get(PASANG);
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); if (diApp) return; tawar = e; vm.store.set(PASANG, ''); kartu.hidden = false; $('pasangCara').hidden = true; });
+  addEventListener('appinstalled', () => { terpasang(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); });
   $('btnPasang').onclick = async () => { if (tawar) { const t = tawar; tawar = null; await t.prompt(); return; } $('pasangCara').textContent = cara(); $('pasangCara').hidden = false; };
   if (diApp && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }

@@ -5,7 +5,7 @@ const bonus = s => { let hari = ''; const o = []; for (const l of s.trim().split
 const TUJUAN = [
 { nama: 'Jakarta', lama: '2 hari 1 malam', foto: 'jakarta', bonus: bonus(`
 # Hari 1
-Tiket|Tiket kereta ke Jakarta|Duduk dekat jendela, kopi di tangan, sawahnya lewat pelan-pelan.|@kereta
+Tiket|Tiket Whoosh ke Jakarta|Duduk dekat jendela, kopi belum habis, udah sampai.|whoosh
 Hotel|Gratis hotel 1 malam|Kasurnya empuk, bangun siang juga gak apa-apa.|hotelhi
 Pengalaman|Jakarta Aquarium Safari|Lihat ikan, penguin, sama pertunjukan putri duyung.|@ikan
 Jalan-jalan|Malam di Bundaran HI|Foto depan air mancur, gedungnya nyala semua.|hi
@@ -239,7 +239,8 @@ curhat|Buat yang ngatain warung kampungan|Yang dibilang kampungan ini nyekolahin
 debat|Mimpi warungmu lima tahun lagi|Kalau lima tahun lagi warung ini besar, siapa yang pertama aku ajak?|Cerita dari hari pertama sampai sekarang, mimpi berikutnya, tanya penonton mimpi mereka.
 `.trim().split('\n').map(l => { const [rasa, judul, hook, arah] = l.split('|').map(x => x.trim()); return { rasa, judul, hook, arah }; });
 /* sumber foto, ditulis di halaman peta */
-const FOTO = `jakarta|Adisurahman|CC BY-SA 4.0
+const FOTO = `whoosh|KCIC400AF High Speed Train in Halim Station|nama dan lisensi di Wikimedia Commons|https://commons.wikimedia.org/wiki/File:KCIC400AF_High_Speed_Train_in_Halim_Station.jpg
+jakarta|Adisurahman|CC BY-SA 4.0
 hotelhi|Everyone Shipwreck Starco|CC BY-SA 2.0
 hi|Thrillseekr|CC BY 2.0
 monas|Iljam Kurniawan Gumilang|CC BY-SA 4.0
